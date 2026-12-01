@@ -106,3 +106,17 @@ export function referenceLabel(value: unknown): string {
   const ref = parseReference(value);
   return ref.alias ?? ref.path.split("/").pop() ?? "";
 }
+
+export function normalizeReferences(value: unknown): string[] {
+  return asArray(value).map(normalizeLinkpath).filter(Boolean);
+}
+
+export function referenceKeys(value: unknown): string[] {
+  return normalizeReferences(value).flatMap(path => [path, path.split("/").pop() as string]);
+}
+
+export function matchesReference(value: unknown, target: unknown): boolean {
+  if (!target) return true;
+  const keys = new Set(referenceKeys(value));
+  return referenceKeys(target).some(key => keys.has(key));
+}

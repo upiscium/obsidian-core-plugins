@@ -11,7 +11,8 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 |---|---|---|---|
 | `validate_vault`、`validate_task_dependencies`（Doctor の診断） | `doctor` / Run Doctor (read-only) | なし（読み取り専用） | 実機確認済み（旧検証との比較テストあり） |
 | `reschedule_task` | `tasks` / Reschedule Task (start / due) | `start`, `due` | 実機確認済み（旧実装との比較テストあり） |
-| `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` | `tasks` / Add parent Task、Add child Task、Remove Task dependency | `depends_on`（開いている Task、または選んだ Task） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
+| `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` | `tasks` / Add parent Task、Add child Task、Remove Task dependency | `depends_on`（開いている Task、または選んだ Task） | 実機確認済み（旧実装との比較テストあり） |
+| `select_task_context` | `tasks` / Set Task Workspace / Project | `workspace`, `project`（開いている Task） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
 
 ## 未移行
 行数は `01-script` の該当ファイル。
@@ -19,7 +20,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ### Task 系（`tasks` プラグインの候補）
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
 |---|---|---|---|---|
-| `select_task_context` | 96 | `processFrontMatter` | `workspace`, `project` | 小さい。Workspace と Project の整合（Doctor の検証と同じ規則）が必要 |
 | `delete_task` | 89 | `vault.trash` | なし（ノートをゴミ箱へ） | 取り消しに手間がかかる。#241 の仕様（完了済みのみ削除など）の確認が先 |
 | `create_recurring_task` | 191 | `createFolder`, `vault.create` | 新規ノート | Recurring の自動生成と競合しないよう、単一 Writer の確認が必要 |
 | `generate_recurring_tasks` | 92 | `createFolder`, `vault.create` | 新規ノート | **自動 Writer（Startup から呼ばれる）。移行は最後**。プラグイン化の対象外とする案もある |
@@ -68,6 +68,5 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
   - 自動実行を担う Startup の登録は、端末ごとの設定なので、プラグインのインストールだけでは切り替わらない。切り替えと戻しの手順を、端末ごとに文書化する。
 
 ## 次の候補の推奨
-1. 依存関係の 3 本の実機確認の結果を受けて、`select_task_context`（Workspace と Project の整合の規則が Doctor にある）。
-2. Entities & Ideas の移行（`create_idea` から。#235 の文脈付き作成を含む）。
-3. Recurring の生成（上の条件を満たしてから）。
+1. Entities & Ideas の移行（`create_idea` から。#235 の文脈付き作成を含む）。
+2. Recurring の生成（上の条件を満たしてから）。

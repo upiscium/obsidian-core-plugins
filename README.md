@@ -55,3 +55,9 @@ npm test
 - 実行直前に、選んだ Task が今も候補として有効か（循環・状態・依存の重複）を再確認する。選んでいる間に `depends_on` が変わった場合や、別のノートに移った場合は、書かずに中止する。削除では、すでに消えている項目を「削除した」と報告しない。
 - `test/dependency-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ選択で、候補の表示・Notice・結果の一致を、全ノート × 全選択肢で確認する。
 - 旧コマンドのボタンは残している。新コマンドは、ユーザーが明示的に実行したときだけ動く。
+
+## Tasks（Workspace / Project の設定）
+- コマンド: 「Set Task Workspace / Project」。旧 `select_task_context` と同じ選択肢（同じ並び・同じ表示）と、同じ結果・同じ Notice。
+- 書き込みは `processFrontMatter` で `workspace` と `project` の 2 項目だけ。Workspace は active / inactive、Project は planning / running / stopped / stable を選べる（旧と同じ規則）。
+- 実行直前に、選んだ Workspace / Project が今も有効かを再確認する。選んでいる間に Task の `workspace` / `project` が変わった場合や、別のノートに移った場合は、書かずに中止する。
+- `test/context-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ選択手順で、質問・Notice・結果の一致を、全ノート × 17 通りの選択手順で確認する。
