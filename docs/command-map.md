@@ -1,0 +1,72 @@
+# コマンド対応表（ObsidianCore → プラグイン）
+
+ObsidianCore `18ca849` の `98-System/00-command`（Templater の入口 30 本）を、スクリプト・書き込み内容・移行先で整理したもの。
+ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公開 Core だけを読んで作った**もので、私有 Vault・QuickAdd・Startup の登録状況は含まない。
+
+- 書き込み API は、スクリプト内の grep で機械的に拾った（`processFrontMatter` / `vault.create` / `vault.modify` / `vault.process` / `vault.trash` / `vault.rename`）。書き込む項目の列は、読んで確認した分だけ記載している。
+- 旧経路は、移行が済んで実機で受入されるまで残す。新コマンドは別のコマンド ID で、自動実行はしない（二重発火なし）。
+
+## 移行済み
+| 旧コマンド | 新プラグイン / コマンド | 書き込む項目 | 状態 |
+|---|---|---|---|
+| `validate_vault`、`validate_task_dependencies`（Doctor の診断） | `doctor` / Run Doctor (read-only) | なし（読み取り専用） | 実機確認済み（旧検証との比較テストあり） |
+| `reschedule_task` | `tasks` / Reschedule Task (start / due) | `start`, `due` | 実機確認済み（旧実装との比較テストあり） |
+
+## 未移行
+行数は `01-script` の該当ファイル。
+
+### Task 系（`tasks` プラグインの候補）
+| 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
+|---|---|---|---|---|
+| `add_task_dependency` | 122 | `processFrontMatter` | 開いている Task の `depends_on` | **次の候補**。1 項目の追記。循環の検出は Doctor と同じ部品を再利用できる |
+| `remove_task_dependency` | 131 | `processFrontMatter`（2 箇所） | `depends_on`（自分、または依存元） | 上と対で移行する |
+| `add_child_task_dependency` | 122 | `processFrontMatter` | 選んだ Task の `depends_on` | 上と同じ部品 |
+| `select_task_context` | 96 | `processFrontMatter` | `workspace`, `project` | 小さい。Workspace と Project の整合（Doctor の検証と同じ規則）が必要 |
+| `delete_task` | 89 | `vault.trash` | なし（ノートをゴミ箱へ） | 取り消しに手間がかかる。#241 の仕様（完了済みのみ削除など）の確認が先 |
+| `create_recurring_task` | 191 | `createFolder`, `vault.create` | 新規ノート | Recurring の自動生成と競合しないよう、単一 Writer の確認が必要 |
+| `generate_recurring_tasks` | 92 | `createFolder`, `vault.create` | 新規ノート | **自動 Writer（Startup から呼ばれる）。移行は最後**。プラグイン化の対象外とする案もある |
+| Task の作成（`create_task` / `backlog_task` / `task_create_flow`） | 約 150〜240 | `vault.create` | 新規ノート | QuickAdd 経由（`00-command` には入口がない）。範囲が大きい |
+
+### Idea / Entity 系（`entities` プラグインの候補）
+| 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
+|---|---|---|---|---|
+| `create_idea` | 208 | `createFolder`, `vault.create` | 新規ノート | #235 で文脈付きの作成を実装済み。移植の効果が大きい |
+| `adopt_idea` / `cancel_idea_adoption` / `archive_idea` | 241（3 本で共通） | `processFrontMatter` | `status`, `adopted_project`, `adopted_at` | #233 の契約（原子的な更新、再検証）をそのまま移す。比較テストを厚くする |
+| `select_idea_context` | 110 | `processFrontMatter` | `workspace`, `project` | 採用済みの Idea は拒否する規則を維持 |
+| `create_workspace` / `create_workspace_project` | 58 / 65 | `createFolder`, `processFrontMatter` | 新規ノート | 小さい |
+| `create_workspace_note` / `create_project_note` | 53 / 55 | `processFrontMatter` | `type`, `workspace` / `project` | 小さい |
+| `rename_entity` | 376 | `processFrontMatter`, `vault.rename` | 参照の一括更新を伴う | **大きく危険**。Rename の参照更新は後回し |
+| `delete_entity` | 135 | `vault.trash` | なし | 同上 |
+
+### Review / Knowledge 系（`review` プラグインの候補）
+| 旧コマンド | 行 | 書き込み | 移行の見立て |
+|---|---|---|---|
+| `keep_proposal_as_idea` | 229 | `createFolder`, `vault.modify`, `vault.rename` | 出所の検証（SHA）と失敗時の巻き戻しが核心。#220 の方針で Human 操作のみ |
+| `discard_proposal` | 54 | `vault.trash` | 小さい |
+| `promote_to_knowledge` | 152 | `processFrontMatter`, `vault.modify`, `vault.rename` | #235 で採用情報の除去を追加済み |
+| `create_knowledge` | — | （入口のみ。スクリプトなし） | テンプレート経由 |
+
+### Work / Finance 系（後回し）
+| 旧コマンド | 行 | 書き込み | 移行の見立て |
+|---|---|---|---|
+| `add_work` | 266 | `vault.process` | 日報へ追記。`96-Global` の登録簿と互換が必要 |
+| `manage_workplaces` | 88 | なし（登録簿の JSON は別経路） | — |
+| `create_subscription` | 171 | `createFolder`, `vault.create` | 登録簿の互換が必要 |
+| `sync_subscriptions` | 293 | `vault.process` | **自動 Writer（Mobile の 1 台に限定）。移行は最後** |
+
+### その他
+| 旧コマンド | 備考 |
+|---|---|
+| `system_doctor_safe_fix` | Doctor の自動修正。`processFrontMatter` を使う。Doctor は read-only を維持するため、別の段階・別のプラグインで、都度承認つきにする |
+| `open_monthly_note` | ノートを開くだけ（書き込みなし）。Periodic Notes との関係を確認してから |
+| Startup（`create_periodic_note` / `generate-recurring-tasks` / `startup-*`） | **Core 互換のまま**。Desktop と Mobile で内容が違う既知の食い違いを、先に User と整理する |
+
+## 次の候補の推奨
+1. **`add_task_dependency` と `remove_task_dependency`（と `add_child_task_dependency`）**。理由は次のとおりです。
+   - 書き込みが `depends_on` の 1 項目だけで、日付の変更に続く小さな範囲です。
+   - 循環の検出ロジックは、Doctor の `dependencies.ts`（旧実装の移植）を再利用できます。
+   - 三つが同じ部品を使うので、まとめて比較テストを作れます。
+2. `select_task_context`（Workspace / Project の整合の規則が Doctor にある）。
+3. Entities & Ideas の移行（`create_idea` から）。
+
+自動 Writer（Recurring の生成、Subscription の同期）は、最後に回します。
