@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "importHelpers": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["plugins/*/src/**/*.ts", "packages/*/src/**/*.ts"]
 }

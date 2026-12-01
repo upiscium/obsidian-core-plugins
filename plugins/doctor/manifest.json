@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-doctor",
+  "name": "Upiscium Core Doctor",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Read-only diagnosis of Workspace / Project / Task / Idea notes (ObsidianCore schema). Never modifies the Vault.",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}

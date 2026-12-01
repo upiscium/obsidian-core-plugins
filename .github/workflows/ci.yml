@@ -2,14 +2,14 @@ name: ci
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
+    tags: ["*-v*"]
   pull_request:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,47 +19,57 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Stamp manifest version for dev builds
+      - run: npm test
+
+  publish:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        plugin: [hello, doctor]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node esbuild.config.mjs ${{ matrix.plugin }}
+      - name: Stamp manifest version
         run: |
-          mkdir -p dist
-          cp main.js dist/main.js
-          if [ -f styles.css ]; then cp styles.css dist/styles.css; fi
-          base=$(node -p "require('./manifest.json').version")
+          out="dist/${{ matrix.plugin }}"
+          base=$(node -p "require('./plugins/${{ matrix.plugin }}/manifest.json').version")
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            ver="${GITHUB_REF_NAME#v}"
+            ver="${GITHUB_REF_NAME#*-v}"
           else
             ver="${base}-dev.${GITHUB_RUN_NUMBER}"
           fi
-          node -e "const m=require('./manifest.json'); m.version=process.argv[1]; require('fs').writeFileSync('dist/manifest.json', JSON.stringify(m,null,2)+'\n')" "$ver"
+          node -e "const f=process.argv[1]+'/manifest.json',m=JSON.parse(require('fs').readFileSync(f,'utf8')); m.version=process.argv[2]; require('fs').writeFileSync(f, JSON.stringify(m,null,2)+'\n')" "$out" "$ver"
           echo "VERSION=$ver" >> "$GITHUB_ENV"
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: plugin-${{ github.sha }}
-          path: dist/
-
-      # --- Publish (push events only, never for pull requests) ---
-      - name: Publish stable release (tag v*)
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+      - name: Publish stable release (tag <plugin>-v<semver>)
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, format('{0}-v', matrix.plugin))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
-      - name: Publish commit pre-release (dev-<sha7>)
-        if: github.event_name == 'push' && github.ref_type == 'branch'
+          gh release create "$GITHUB_REF_NAME" dist/${{ matrix.plugin }}/* --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Publish commit pre-release (<plugin>-<sha7>)
+        if: github.ref_type == 'branch'
         env:
           GH_TOKEN: ${{ github.token }}
+          PLUGIN: ${{ matrix.plugin }}
         run: |
           short="${GITHUB_SHA::7}"
-          # Immutable pre-release for this exact commit. BRAT does not detect updates
+          tag="${PLUGIN}-${short}"
+          # One immutable pre-release per plugin and commit. BRAT does not detect updates
           # for a re-created tag, so every commit gets its own tag.
-          if ! gh release view "dev-${short}" >/dev/null 2>&1; then
-            gh release create "dev-${short}" dist/* --prerelease --target "$GITHUB_SHA" \
-              --title "dev-${short}" \
-              --notes "Dev build of commit $GITHUB_SHA (branch \`$GITHUB_REF_NAME\`). Version $VERSION."
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" dist/${PLUGIN}/* --prerelease --target "$GITHUB_SHA" \
+              --title "$tag" \
+              --notes "Dev build of ${PLUGIN} at commit $GITHUB_SHA (branch \`$GITHUB_REF_NAME\`). Version $VERSION."
           fi
-          echo "### BRAT tag: \`dev-${short}\` (version $VERSION)" >> "$GITHUB_STEP_SUMMARY"
-          # Keep only the newest 30 commit pre-releases.
-          gh release list --limit 200 --json tagName,isPrerelease,createdAt \
-            --jq '[.[]|select(.isPrerelease and (.tagName|test("^dev-[0-9a-f]{7}$")))]|sort_by(.createdAt)|reverse|.[30:]|.[].tagName' \
-            | while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
+          echo "### BRAT: repo \`upiscium/obsidian-core-plugins\`, tag \`$tag\` (version $VERSION)" >> "$GITHUB_STEP_SUMMARY"
+          # Keep only the newest 30 pre-releases per plugin.
+          gh release list --limit 300 --json tagName,isPrerelease,createdAt \
+            --jq "[.[]|select(.isPrerelease and (.tagName|test(\"^${PLUGIN}-[0-9a-f]{7}\$\")))]|sort_by(.createdAt)|reverse|.[30:]|.[].tagName" \
+            | while read -r t; do gh release delete "$t" --cleanup-tag --yes; done
