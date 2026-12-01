@@ -45,24 +45,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
-      - name: Publish branch pre-release (dev-<branch>) and commit pre-release (dev-<sha7>)
+      - name: Publish commit pre-release (dev-<sha7>)
         if: github.event_name == 'push' && github.ref_type == 'branch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          branch=$(echo "$GITHUB_REF_NAME" | sed 's/[^A-Za-z0-9._-]/-/g')
           short="${GITHUB_SHA::7}"
-          # Rolling pre-release for the branch head: recreated on every push.
-          gh release delete "dev-${branch}" --cleanup-tag --yes 2>/dev/null || true
-          gh release create "dev-${branch}" dist/* --prerelease --target "$GITHUB_SHA" \
-            --title "dev-${branch} (${short})" \
-            --notes "Rolling dev build of branch \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA}. Version ${VERSION}."
-          # Immutable pre-release for this exact commit.
+          # Immutable pre-release for this exact commit. BRAT does not detect updates
+          # for a re-created tag, so every commit gets its own tag.
           if ! gh release view "dev-${short}" >/dev/null 2>&1; then
             gh release create "dev-${short}" dist/* --prerelease --target "$GITHUB_SHA" \
               --title "dev-${short}" \
-              --notes "Dev build of commit ${GITHUB_SHA} (branch \`${GITHUB_REF_NAME}\`). Version ${VERSION}."
+              --notes "Dev build of commit $GITHUB_SHA (branch \`$GITHUB_REF_NAME\`). Version $VERSION."
           fi
+          echo "### BRAT tag: \`dev-${short}\` (version $VERSION)" >> "$GITHUB_STEP_SUMMARY"
           # Keep only the newest 30 commit pre-releases.
           gh release list --limit 200 --json tagName,isPrerelease,createdAt \
             --jq '[.[]|select(.isPrerelease and (.tagName|test("^dev-[0-9a-f]{7}$")))]|sort_by(.createdAt)|reverse|.[30:]|.[].tagName' \
