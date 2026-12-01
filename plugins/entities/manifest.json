@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-entities",
+  "name": "Upiscium Core Entities",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Workspace / Project / Idea commands for the ObsidianCore schema. Currently: context-aware Create Idea.",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}

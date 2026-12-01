@@ -7,6 +7,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 |---|---|---|
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
 | `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
+| `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（いまは Create Idea） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -61,3 +62,13 @@ npm test
 - 書き込みは `processFrontMatter` で `workspace` と `project` の 2 項目だけ。Workspace は active / inactive、Project は planning / running / stopped / stable を選べる（旧と同じ規則）。
 - 実行直前に、選んだ Workspace / Project が今も有効かを再確認する。選んでいる間に Task の `workspace` / `project` が変わった場合や、別のノートに移った場合は、書かずに中止する。
 - `test/context-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ選択手順で、質問・Notice・結果の一致を、全ノート × 17 通りの選択手順で確認する。
+
+## Entities（Create Idea）
+- コマンド: 「Create Idea」。旧 `create_idea`（#235 の文脈付き作成を含む版）と同じ質問・同じ Notice・同じノートを作る。
+  - Workspace Entry から実行: その Workspace を自動設定し、関連 Project だけ任意で選ぶ。
+  - Project Entry から実行: Workspace と関連 Project（`project`）を自動設定する。`adopted_project` / `adopted_at` は空のまま。
+  - Dashboard・Idea HUB・その他のノートから実行: Workspace を必ず選び、Project は任意。
+  - archived / stopped の Entry、所属 Workspace を一意に決められない Project は、別の文脈にすり替えず拒否する。
+- 書き込みは `05-Idea/` への新規ノート 1 件だけ。既存のノートは変更しない。キャンセルでは何も作らない。
+- 旧実装にはなかったガード: タイトルを入力している間に Workspace / Project が使えない状態になった場合は、作成しない。テンプレートがない場合・作成に失敗した場合は、詳細を出さずに Notice で知らせる。ノートを開けなくても、作成済みなら成功として扱う。
+- `test/create-idea-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ答え・同じ選択で、質問・Notice・作成されるノートの一致を、1,000 通り以上のシナリオで確認する。
