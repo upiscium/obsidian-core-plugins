@@ -1,11 +1,16 @@
-// Phase 1 Doctor: read-only diagnosis of Workspace / Project / Task / Idea.
+// Doctor: read-only diagnosis of Workspace / Project / Note / Task / Idea / Knowledge and Task dependencies.
 // Port of the matching parts of ObsidianCore `validate_vault.js`; messages are kept verbatim
-// so results can be compared with the legacy validator. Notes and Knowledge are out of scope.
+// so results can be compared with the legacy validator.
 import {
   type FileLike, type Item, indexByFilePath, inspectReference, looksLikeLink, resolveIndexedReference
 } from "../../../../packages/shared/src/reference";
 import { asDate } from "../../../../packages/shared/src/date";
 import type { Frontmatter, Issue, Report, Severity, VaultSnapshot } from "./types";
+import { diagnoseDependencies } from "./dependencies";
+import {
+  normalizeKnowledgeCategory, normalizeKnowledgeMaturity, normalizeKnowledgeSourceType, normalizeKnowledgeStatus,
+  normalizeNoteCategory, normalizeNoteLifecycle
+} from "./meta";
 import { adoptionState, hasAdoptionValue, isActiveIdea, isStringArray, normalizeAdoptionDate, normalizeIdeaStatus } from "./idea";
 
 type Entry = Item<Frontmatter>;
@@ -25,6 +30,9 @@ export function diagnose(snapshot: VaultSnapshot): Report {
   const workspaces = collect("03-Workspace/", ["workspace"]);
   const projects = collect("10-Project/", ["project"]);
   const entities = [...workspaces, ...projects];
+  const notes = collect("03-Workspace/", ["workspace-note", "project-note"])
+    .concat(collect("10-Project/", ["workspace-note", "project-note"]));
+  const knowledge = collect("11-Knowledge/", ["knowledge-note"]);
   const tasks = collect("02-Task/", ["task", "task-pack"]);
   const ideas = collect("05-Idea/", ["idea"]);
 
@@ -52,6 +60,27 @@ export function diagnose(snapshot: VaultSnapshot): Report {
 
   for (const project of projects) {
     validateRelation({ owner: project, field: "workspace", targets: workspaceByPath, required: true, issues });
+  }
+
+  for (const note of notes) validateNoteSchema(note, issues);
+  for (const note of notes) {
+    if (note.fm.type === "workspace-note") {
+      validateRelation({ owner: note, field: "workspace", targets: workspaceByPath, required: true, issues });
+      continue;
+    }
+    const project = validateRelation({ owner: note, field: "project", targets: projectByPath, required: true, issues });
+    const workspace = validateRelation({ owner: note, field: "workspace", targets: workspaceByPath, required: false, issues });
+    if (project) {
+      const projectWorkspace = resolveIndexedReference(project.fm.workspace, workspaceByPath);
+      if (!projectWorkspace) {
+        issues.push(issue("error", note.file.path, "project", "参照ProjectのWorkspaceを解決できません"));
+      } else if (!workspace) {
+        issues.push(issue("warning", note.file.path, "workspace", "Project NoteにWorkspaceが未設定です"));
+      } else if (projectWorkspace.file.path !== workspace.file.path) {
+        issues.push(issue("error", note.file.path, "workspace/project",
+          `Project NoteのWorkspaceとProject所属Workspaceが一致しません: ${workspace.file.basename} / ${projectWorkspace.file.basename}`));
+      }
+    }
   }
 
   for (const task of tasks) {
@@ -88,13 +117,19 @@ export function diagnose(snapshot: VaultSnapshot): Report {
     }
   }
 
+  for (const note of knowledge) validateKnowledgeSchema(note, issues);
+  const dependencies = diagnoseDependencies(snapshot);
+  issues.push(...dependencies.issues);
+
   return {
     summary: {
       errors: issues.filter(x => x.severity === "error").length,
       warnings: issues.filter(x => x.severity === "warning").length,
       entities: entities.length,
+      notes: notes.length,
       tasks: tasks.length,
-      ideas: ideas.length
+      ideas: ideas.length,
+      cycleTasks: dependencies.cycleTasks
     },
     issues
   };
@@ -122,6 +157,26 @@ function validateEntitySchema(entity: Entry, issues: Issue[]): void {
   if ((fm.status === "done" || fm.status === "cancelled") && fm.github_watch === true) {
     issues.push(issue("warning", path, "github_watch", "終端ProjectですがGitHub監視が有効です"));
   }
+}
+
+function validateNoteSchema(note: Entry, issues: Issue[]): void {
+  const fm = note.fm;
+  const path = note.file.path;
+  if (normalizeNoteLifecycle(fm.lifecycle) === null) issues.push(issue("error", path, "lifecycle", `不正なNote lifecycle: ${String(fm.lifecycle)}`));
+  if (normalizeNoteCategory(fm.category) === null) issues.push(issue("error", path, "category", `不正なNote category: ${String(fm.category)}`));
+  if (!isStringArray(fm.aliases)) issues.push(issue("error", path, "aliases", "Note aliasesは文字列配列である必要があります"));
+  if (!isStringArray(fm.tags)) issues.push(issue("error", path, "tags", "Note tagsは文字列配列である必要があります"));
+  if (has(fm, "status")) issues.push(issue("error", path, "status", "旧Note statusが残っています"));
+  if (has(fm, "priority")) issues.push(issue("error", path, "priority", "旧Note priorityが残っています"));
+}
+
+function validateKnowledgeSchema(note: Entry, issues: Issue[]): void {
+  const fm = note.fm;
+  const path = note.file.path;
+  if (normalizeKnowledgeStatus(fm.status) === null) issues.push(issue("error", path, "status", `不正なKnowledge status: ${String(fm.status)}`));
+  if (normalizeKnowledgeCategory(fm.category) === null) issues.push(issue("error", path, "category", `不正なKnowledge category: ${String(fm.category)}`));
+  if (normalizeKnowledgeMaturity(fm.maturity) === null) issues.push(issue("error", path, "maturity", `不正なKnowledge maturity: ${String(fm.maturity)}`));
+  if (normalizeKnowledgeSourceType(fm.source_type) === null) issues.push(issue("error", path, "source_type", `不正なKnowledge source_type: ${String(fm.source_type)}`));
 }
 
 function validateTaskSchema(task: Entry, issues: Issue[]): void {

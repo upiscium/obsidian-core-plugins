@@ -21,11 +21,12 @@ export default class DoctorPlugin extends Plugin {
       frontmatter: path => {
         const file = vault.getFileByPath(path);
         return file ? metadataCache.getFileCache(file)?.frontmatter ?? {} : {};
-      }
+      },
+      resolveLink: (linkpath, sourcePath) => metadataCache.getFirstLinkpathDest(linkpath, sourcePath)
     };
     const report = diagnose(snapshot);
-    const { errors, warnings, entities, tasks, ideas } = report.summary;
-    new Notice(`Doctor: error ${errors} / warning ${warnings} / entity ${entities} / task ${tasks} / idea ${ideas}`);
+    const { errors, warnings, entities, notes, tasks, ideas, cycleTasks } = report.summary;
+    new Notice(`Doctor: error ${errors} / warning ${warnings} / entity ${entities} / note ${notes} / task ${tasks} / idea ${ideas} / cycle ${cycleTasks}`);
     new DoctorModal(this.app, report).open();
   }
 }

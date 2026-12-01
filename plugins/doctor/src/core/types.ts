@@ -9,13 +9,17 @@ export type Frontmatter = Record<string, unknown>;
 export interface VaultSnapshot {
   files: FileLike[];
   frontmatter(path: string): Frontmatter | null | undefined;
+  /** Obsidian-style link resolution (`metadataCache.getFirstLinkpathDest`). Without it, dependency checks are skipped. */
+  resolveLink?(linkpath: string, sourcePath: string): FileLike | null;
 }
 
 export interface Summary {
   errors: number;
   warnings: number;
   entities: number;
+  notes: number;
   tasks: number;
   ideas: number;
+  cycleTasks: number;
 }
 export interface Report { summary: Summary; issues: Issue[] }

@@ -82,3 +82,13 @@ export function inspectReference<I extends { file: FileLike }>(
   if (!target) return { status: "unresolved", target: null };
   return { status: "resolved", target, legacy: !objectLink && !wikiLink };
 }
+
+/** Port of `asArray`: null / "" -> [], Dataview-style `.array()` supported, scalars wrapped. */
+export function asArray(value: unknown): unknown[] {
+  if (value === null || value === undefined || value === "") return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value === "object" && value !== null && typeof (value as { array?: unknown }).array === "function") {
+    return (value as { array: () => unknown[] }).array();
+  }
+  return [value];
+}

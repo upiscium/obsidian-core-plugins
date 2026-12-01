@@ -6,7 +6,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | プラグイン | ID | 内容 |
 |---|---|---|
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
-| `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Phase 1: Workspace / Project / Task / Idea の構造と参照） |
+| `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
 BRAT は、同じタグを作り直しても更新を検出しません（実機で確認済み）。そのため、**プラグインごと・コミットごとのタグ**で入れ直す運用にしています。
@@ -24,8 +24,6 @@ BRAT の制約: 記録はリポジトリ単位で 1 つの frozen 版だけで�
 ## Doctor（読み取り専用）
 - コマンド「Run Doctor (read-only)」で診断し、結果を一覧表示する（ノートへのリンク付き、先頭 300 件）。「Copy JSON」で全件を取得できる。
 - ノートは一切書き換えない。書き込み・ネットワーク・Node 専用 API を使っていないことを、`test/read-only.test.mjs` が検査する。
-- 既存の `validate_vault.js`（ObsidianCore `18ca849`）と同じメッセージ・同じ判定にしてある。`test/parity.test.mjs` が、同じ入力に対する両者の結果を、順序を問わない集合（重複も数える）として比較する。
-- 対象外（Phase 1）: `workspace-note` / `project-note` / Knowledge の検証、Task の依存関係の検証、自動修正。
 - 日付の判定は moment を使わず自前で実装している。ISO の週番号表記や通算日表記（`2026-W48-1`、`2026-335`）は対象外で、旧検証との差になり得る。
 
 ## 仕組み

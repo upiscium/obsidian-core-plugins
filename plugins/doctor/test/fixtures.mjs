@@ -73,6 +73,42 @@ export const fixtures = {
     "05-Idea/FragmentRef.md": idea({ project: "[[10-Project/Alpha#H|Alpha]]" }),
     "05-Idea/MultiRef.md": idea({ project: "[[10-Project/Alpha]] [[10-Project/Beta]]" })
   },
+  notes: {
+    "03-Workspace/Research.md": { type: "workspace", uid: "w1", lifecycle: "active" },
+    "03-Workspace/Other.md": { type: "workspace", uid: "w2", lifecycle: "active" },
+    "10-Project/Alpha.md": { type: "project", uid: "p1", status: "running", workspace: W },
+    "10-Project/Orphan.md": { type: "project", uid: "p2", status: "running", workspace: "[[Nope]]" },
+    "03-Workspace/GoodNote.md": { type: "workspace-note", workspace: W, lifecycle: "active", category: "memo", aliases: [], tags: [] },
+    "03-Workspace/BadNote.md": { type: "workspace-note", lifecycle: "gone", category: "poem", aliases: "x", tags: [2], status: "x", priority: "y" },
+    "10-Project/GoodPNote.md": { type: "project-note", project: P, workspace: W, lifecycle: "archived", aliases: [], tags: [] },
+    "10-Project/PNoteNoWs.md": { type: "project-note", project: P, lifecycle: "active", aliases: [], tags: [] },
+    "10-Project/PNoteCross.md": { type: "project-note", project: P, workspace: "[[03-Workspace/Other|Other]]", lifecycle: "active", aliases: [], tags: [] },
+    "10-Project/PNoteOrphan.md": { type: "project-note", project: "[[10-Project/Orphan|Orphan]]", workspace: W, lifecycle: "active", aliases: [], tags: [] },
+    "10-Project/PNoteGhost.md": { type: "project-note", project: "Ghost", lifecycle: "active", aliases: [], tags: [] },
+    "10-Project/PNoteNone.md": { type: "project-note", lifecycle: "active", aliases: [], tags: [] }
+  },
+  knowledge: {
+    "11-Knowledge/Good.md": { type: "knowledge-note", status: "active", category: "spec", maturity: "stable", source_type: "web" },
+    "11-Knowledge/Optional.md": { type: "knowledge-note", status: "outdated" },
+    "11-Knowledge/Bad.md": { type: "knowledge-note", status: "bogus", category: "essay", maturity: "ripe", source_type: "dream" },
+    "11-Knowledge/Other.md": { type: "memo", status: "bogus" }
+  },
+  dependencies: {
+    "02-Task/A.md": task({ depends_on: ["[[02-Task/B|B]]"] }),
+    "02-Task/B.md": task({ depends_on: ["[[02-Task/C|C]]"] }),
+    "02-Task/C.md": task({ depends_on: ["[[02-Task/A|A]]"] }),
+    "02-Task/Self.md": task({ depends_on: ["[[02-Task/Self|Self]]"] }),
+    "02-Task/Dup.md": task({ depends_on: ["[[02-Task/Ok|Ok]]", "[[Ok]]"] }),
+    "02-Task/Ok.md": task(),
+    "02-Task/Scalar.md": task({ depends_on: "[[02-Task/Ok|Ok]]" }),
+    "02-Task/Plain.md": task({ depends_on: ["Ok"] }),
+    "02-Task/Missing.md": task({ depends_on: ["[[Ghost]]", "[[05-Idea/NotTask]]"] }),
+    "02-Task/Empty.md": task({ depends_on: [] }),
+    "02-Task/Null.md": task({ depends_on: null }),
+    "02-Task/Pack.md": { type: "task-pack", status: "todo", depends_on: ["[[Ghost]]"] },
+    "02-Task/Dependent.md": task({ depends_on: ["[[02-Task/A|A]]"] }),
+    "05-Idea/NotTask.md": idea()
+  },
   ignoredTypes: {
     "03-Workspace/Research.md": { type: "workspace", uid: "w1", lifecycle: "active" },
     "02-Task/NotATask.md": { type: "memo" },
