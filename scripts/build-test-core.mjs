@@ -1,7 +1,6 @@
-// Bundles the framework-free Doctor core for Node tests (no `obsidian` import involved).
+// Bundles the framework-free cores for Node tests (no `obsidian` import involved).
 import esbuild from "esbuild";
-await esbuild.build({
-  entryPoints: ["plugins/doctor/src/core/diagnose.ts"],
-  bundle: true, format: "esm", platform: "node", target: "node22",
-  outfile: ".test-build/doctor-core.mjs", logLevel: "warning"
-});
+const common = { bundle: true, format: "esm", platform: "node", target: "node22", logLevel: "warning" };
+await esbuild.build({ ...common, entryPoints: ["plugins/doctor/src/core/diagnose.ts"], outfile: ".test-build/doctor-core.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/reschedule-flow.ts"], outfile: ".test-build/tasks-reschedule.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/schedule.ts"], outfile: ".test-build/shared-schedule.mjs" });

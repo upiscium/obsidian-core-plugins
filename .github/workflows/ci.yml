@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        plugin: [hello, doctor]
+        plugin: [hello, doctor, tasks]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

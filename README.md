@@ -6,6 +6,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | プラグイン | ID | 内容 |
 |---|---|---|
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
+| `plugins/tasks` | `upiscium-core-tasks` | Task コマンド。いまは「Reschedule Task (start / due)」のみ |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -40,3 +41,10 @@ npm ci
 npm run build   # dist/<plugin>/ に main.js と manifest.json を出力
 npm test
 ```
+
+## Tasks（Reschedule Task）
+- コマンド「Reschedule Task (start / due)」。開いている Task の `start` / `due` を、1 つのフォームで変更する（Due: 変更しない・明日・3日後・1週間後・自由入力、Start: 変更しない・設定解除・今日・明日・1週間後・自由入力）。
+- 書き込みは `processFrontMatter` を 1 回だけ使い、`start` と `due` の 2 項目だけを変える。キャンセル・変更なし・不正な日付では書き込まない。
+- フォームを開いている間に、対象の Task が変わった（別のノートに移った、`start` / `due` / `type` が変わった）場合は、書かずに中止する。
+- 日付計算は、ObsidianCore の旧 `task_reschedule_utils.js` と同じ。`test/reschedule-parity.test.mjs` が、1 万通り以上の入力で、結果と例外メッセージの一致を確認する。
+- 旧コマンド（Task ノートのボタン `task-reschedule`）は残している。新コマンドはユーザーが明示的に実行したときだけ動き、自動実行はしない。戻すときは、このプラグインを無効にする。

@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-tasks",
+  "name": "Upiscium Core Tasks",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Task commands for the ObsidianCore schema. Currently: reschedule the open Task (start / due).",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}
