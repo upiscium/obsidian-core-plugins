@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-hello",
+  "name": "Upiscium Core Hello",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Minimal plugin used to verify the BRAT install pipeline (CI pre-release, Desktop and Mobile).",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}

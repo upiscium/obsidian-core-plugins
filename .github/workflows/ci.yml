@@ -1,0 +1,69 @@
+name: ci
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Stamp manifest version for dev builds
+        run: |
+          mkdir -p dist
+          cp main.js dist/main.js
+          if [ -f styles.css ]; then cp styles.css dist/styles.css; fi
+          base=$(node -p "require('./manifest.json').version")
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+          else
+            ver="${base}-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          node -e "const m=require('./manifest.json'); m.version=process.argv[1]; require('fs').writeFileSync('dist/manifest.json', JSON.stringify(m,null,2)+'\n')" "$ver"
+          echo "VERSION=$ver" >> "$GITHUB_ENV"
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-${{ github.sha }}
+          path: dist/
+
+      # --- Publish (push events only, never for pull requests) ---
+      - name: Publish stable release (tag v*)
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Publish branch pre-release (dev-<branch>) and commit pre-release (dev-<sha7>)
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=$(echo "$GITHUB_REF_NAME" | tr '/' '-' | tr -c 'A-Za-z0-9._-\n' '-')
+          short="${GITHUB_SHA::7}"
+          # Rolling pre-release for the branch head: recreated on every push.
+          gh release delete "dev-${branch}" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "dev-${branch}" dist/* --prerelease --target "$GITHUB_SHA" \
+            --title "dev-${branch} (${short})" \
+            --notes "Rolling dev build of branch \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA}. Version ${VERSION}."
+          # Immutable pre-release for this exact commit.
+          if ! gh release view "dev-${short}" >/dev/null 2>&1; then
+            gh release create "dev-${short}" dist/* --prerelease --target "$GITHUB_SHA" \
+              --title "dev-${short}" \
+              --notes "Dev build of commit ${GITHUB_SHA} (branch \`${GITHUB_REF_NAME}\`). Version ${VERSION}."
+          fi
+          # Keep only the newest 30 commit pre-releases.
+          gh release list --limit 200 --json tagName,isPrerelease,createdAt \
+            --jq '[.[]|select(.isPrerelease and (.tagName|test("^dev-[0-9a-f]{7}$")))]|sort_by(.createdAt)|reverse|.[30:]|.[].tagName' \
+            | while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
