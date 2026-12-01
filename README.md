@@ -24,6 +24,9 @@ BRAT の制約: 記録はリポジトリ単位で 1 つの frozen 版だけで�
 ## Doctor（読み取り専用）
 - コマンド「Run Doctor (read-only)」で診断し、結果を一覧表示する（ノートへのリンク付き、先頭 300 件）。「Copy JSON」で全件を取得できる。
 - ノートは一切書き換えない。書き込み・ネットワーク・Node 専用 API を使っていないことを、`test/read-only.test.mjs` が検査する。
+- 既存の `validate_vault.js` と `validate_task_dependencies.js`（ObsidianCore `18ca849`）と同じメッセージ・同じ判定にしてある。`test/parity.test.mjs` が、同じ入力に対する両者の結果を、順序を問わない集合（重複も数える）として比較する。
+- 対象外: 自動修正（書き込みを伴うため、別の段階で、都度承認つきにする）。
+- 依存関係のリンク解決は Obsidian の `getFirstLinkpathDest` を使う。テストでは、同じ規則の簡易な解決で旧検証と比較している。
 - 日付の判定は moment を使わず自前で実装している。ISO の週番号表記や通算日表記（`2026-W48-1`、`2026-335`）は対象外で、旧検証との差になり得る。
 
 ## 仕組み
