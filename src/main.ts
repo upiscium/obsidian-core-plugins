@@ -5,7 +5,7 @@ export default class HelloPlugin extends Plugin {
     this.addCommand({
       id: "hello",
       name: "Hello (install check)",
-      callback: () => new Notice(`Upiscium Core Hello: ${this.manifest.version}`)
+      callback: () => new Notice(`Upiscium Core Hello (update check #2): ${this.manifest.version}`)
     });
   }
 }
