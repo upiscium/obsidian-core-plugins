@@ -11,7 +11,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 |---|---|---|---|
 | `validate_vault`、`validate_task_dependencies`（Doctor の診断） | `doctor` / Run Doctor (read-only) | なし（読み取り専用） | 実機確認済み（旧検証との比較テストあり） |
 | `reschedule_task` | `tasks` / Reschedule Task (start / due) | `start`, `due` | 実機確認済み（旧実装との比較テストあり） |
-
 | `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` | `tasks` / Add parent Task、Add child Task、Remove Task dependency | `depends_on`（開いている Task、または選んだ Task） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
 
 ## 未移行
