@@ -1,35 +1,7 @@
-// Port of ObsidianCore `validate_task_dependencies.js` + `task_dependency_utils.js`.
-import { asArray, looksLikeLink, type FileLike } from "../../../../packages/shared/src/reference";
+// Port of ObsidianCore `validate_task_dependencies.js` (graph helpers live in packages/shared).
+import { asArray, looksLikeLink, normalizeLinkpath as normalizeLinkpathLocal, type FileLike } from "../../../../packages/shared/src/reference";
+import { cycleMembers } from "../../../../packages/shared/src/graph";
 import type { Frontmatter, Issue, VaultSnapshot } from "./types";
-
-const normalizePath = (value: unknown) => String(value ?? "").trim();
-
-function outgoingPaths(path: string, getOutgoing: (p: string) => string[]): string[] {
-  const raw = getOutgoing(normalizePath(path));
-  if (!Array.isArray(raw)) return [];
-  return [...new Set(raw.map(normalizePath).filter(Boolean))];
-}
-
-function reaches(start: string, target: string, getOutgoing: (p: string) => string[], visited = new Set<string>()): boolean {
-  const from = normalizePath(start);
-  const to = normalizePath(target);
-  if (!from || !to) return false;
-  if (from === to) return true;
-  if (visited.has(from)) return false;
-  visited.add(from);
-  return outgoingPaths(from, getOutgoing).some(next => reaches(next, to, getOutgoing, visited));
-}
-
-function cycleMembers(paths: string[], getOutgoing: (p: string) => string[]): Set<string> {
-  const nodes = [...new Set(paths.map(normalizePath).filter(Boolean))];
-  const nodeSet = new Set(nodes);
-  const members = new Set<string>();
-  const knownOutgoing = (path: string) => outgoingPaths(path, getOutgoing).filter(next => nodeSet.has(next));
-  for (const path of nodes) {
-    if (knownOutgoing(path).some(next => reaches(next, path, knownOutgoing, new Set()))) members.add(path);
-  }
-  return members;
-}
 
 const issue = (severity: Issue["severity"], path: string, field: string, message: string): Issue =>
   ({ severity, path, field, message });
@@ -86,4 +58,3 @@ export function diagnoseDependencies(snapshot: VaultSnapshot): { issues: Issue[]
   return { issues, cycleTasks: cycles.size };
 }
 
-import { normalizeLinkpath as normalizeLinkpathLocal } from "../../../../packages/shared/src/reference";

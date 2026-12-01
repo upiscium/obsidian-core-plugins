@@ -12,15 +12,14 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `validate_vault`、`validate_task_dependencies`（Doctor の診断） | `doctor` / Run Doctor (read-only) | なし（読み取り専用） | 実機確認済み（旧検証との比較テストあり） |
 | `reschedule_task` | `tasks` / Reschedule Task (start / due) | `start`, `due` | 実機確認済み（旧実装との比較テストあり） |
 
+| `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` | `tasks` / Add parent Task、Add child Task、Remove Task dependency | `depends_on`（開いている Task、または選んだ Task） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
+
 ## 未移行
 行数は `01-script` の該当ファイル。
 
 ### Task 系（`tasks` プラグインの候補）
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
 |---|---|---|---|---|
-| `add_task_dependency` | 122 | `processFrontMatter` | 開いている Task の `depends_on` | **次の候補**。1 項目の追記。循環の検出は Doctor と同じ部品を再利用できる |
-| `remove_task_dependency` | 131 | `processFrontMatter`（2 箇所） | `depends_on`（自分、または依存元） | 上と対で移行する |
-| `add_child_task_dependency` | 122 | `processFrontMatter` | 選んだ Task の `depends_on` | 上と同じ部品 |
 | `select_task_context` | 96 | `processFrontMatter` | `workspace`, `project` | 小さい。Workspace と Project の整合（Doctor の検証と同じ規則）が必要 |
 | `delete_task` | 89 | `vault.trash` | なし（ノートをゴミ箱へ） | 取り消しに手間がかかる。#241 の仕様（完了済みのみ削除など）の確認が先 |
 | `create_recurring_task` | 191 | `createFolder`, `vault.create` | 新規ノート | Recurring の自動生成と競合しないよう、単一 Writer の確認が必要 |
@@ -61,12 +60,15 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `open_monthly_note` | ノートを開くだけ（書き込みなし）。Periodic Notes との関係を確認してから |
 | Startup（`create_periodic_note` / `generate-recurring-tasks` / `startup-*`） | **Core 互換のまま**。Desktop と Mobile で内容が違う既知の食い違いを、先に User と整理する |
 
-## 次の候補の推奨
-1. **`add_task_dependency` と `remove_task_dependency`（と `add_child_task_dependency`）**。理由は次のとおりです。
-   - 書き込みが `depends_on` の 1 項目だけで、日付の変更に続く小さな範囲です。
-   - 循環の検出ロジックは、Doctor の `dependencies.ts`（旧実装の移植）を再利用できます。
-   - 三つが同じ部品を使うので、まとめて比較テストを作れます。
-2. `select_task_context`（Workspace / Project の整合の規則が Doctor にある）。
-3. Entities & Ideas の移行（`create_idea` から）。
+## 自動 Writer の方針（User 決定 2026-12-01）
+- **Recurring の生成**（`create_recurring_task` / `generate_recurring_tasks`）は **Task 系（`tasks` プラグイン）に統合**する。
+- **Subscription**（`create_subscription` / `sync_subscriptions`）は **Finance 系（Work & Finance プラグイン）に統合**する。
+- 統合は決まったが、**移行の順序は最後**のまま。次の条件を満たしてから着手する。
+  - 単一 Writer の契約を保つ（Subscription は Mobile 1 台のみが書く。Recurring は二重生成しない）。旧経路と新経路が同時に動かないことを、切り替えの手順として定義する。
+  - Startup（Desktop と Mobile の食い違い）を、先に User と整理する。
+  - 自動実行を担う Startup の登録は、端末ごとの設定なので、プラグインのインストールだけでは切り替わらない。切り替えと戻しの手順を、端末ごとに文書化する。
 
-自動 Writer（Recurring の生成、Subscription の同期）は、最後に回します。
+## 次の候補の推奨
+1. 依存関係の 3 本の実機確認の結果を受けて、`select_task_context`（Workspace と Project の整合の規則が Doctor にある）。
+2. Entities & Ideas の移行（`create_idea` から。#235 の文脈付き作成を含む）。
+3. Recurring の生成（上の条件を満たしてから）。

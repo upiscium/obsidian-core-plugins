@@ -6,7 +6,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | プラグイン | ID | 内容 |
 |---|---|---|
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
-| `plugins/tasks` | `upiscium-core-tasks` | Task コマンド。いまは「Reschedule Task (start / due)」のみ |
+| `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -48,3 +48,10 @@ npm test
 - フォームを開いている間に、対象の Task が変わった（別のノートに移った、`start` / `due` / `type` が変わった）場合は、書かずに中止する。
 - 日付計算は、ObsidianCore の旧 `task_reschedule_utils.js` と同じ。`test/reschedule-parity.test.mjs` が、1 万通り以上の入力で、結果と例外メッセージの一致を確認する。
 - 旧コマンド（Task ノートのボタン `task-reschedule`）は残している。新コマンドはユーザーが明示的に実行したときだけ動き、自動実行はしない。戻すときは、このプラグインを無効にする。
+
+## Tasks（依存関係）
+- コマンド: 「Add parent Task (depends on)」「Add child Task (blocked by this)」「Remove Task dependency」。旧 `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` と同じ候補（同じ並び・同じ表示）と、同じ結果。
+- 書き込みは `processFrontMatter` で `depends_on` だけ。候補は、自分自身・完了済み・すでに依存している Task・循環になる Task を除く。
+- 実行直前に、選んだ Task が今も候補として有効か（循環・状態・依存の重複）を再確認する。選んでいる間に `depends_on` が変わった場合や、別のノートに移った場合は、書かずに中止する。削除では、すでに消えている項目を「削除した」と報告しない。
+- `test/dependency-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ選択で、候補の表示・Notice・結果の一致を、全ノート × 全選択肢で確認する。
+- 旧コマンドのボタンは残している。新コマンドは、ユーザーが明示的に実行したときだけ動く。

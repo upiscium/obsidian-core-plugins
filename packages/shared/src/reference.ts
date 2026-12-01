@@ -92,3 +92,17 @@ export function asArray(value: unknown): unknown[] {
   }
   return [value];
 }
+
+export function parseReference(value: unknown): { path: string; alias: string | null } {
+  if (isLinkObject(value)) {
+    return { path: normalizeLinkpath(value), alias: (value as LinkObject).display ?? null };
+  }
+  const raw = String(value ?? "").trim();
+  return { path: normalizeLinkpath(raw), alias: raw.match(/\|([^\]]+)\]\]$/)?.[1] ?? null };
+}
+
+export function referenceLabel(value: unknown): string {
+  if (!value) return "";
+  const ref = parseReference(value);
+  return ref.alias ?? ref.path.split("/").pop() ?? "";
+}
