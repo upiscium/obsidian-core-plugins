@@ -50,7 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          branch=$(echo "$GITHUB_REF_NAME" | tr '/' '-' | tr -c 'A-Za-z0-9._-\n' '-')
+          branch=$(echo "$GITHUB_REF_NAME" | sed 's/[^A-Za-z0-9._-]/-/g')
           short="${GITHUB_SHA::7}"
           # Rolling pre-release for the branch head: recreated on every push.
           gh release delete "dev-${branch}" --cleanup-tag --yes 2>/dev/null || true
