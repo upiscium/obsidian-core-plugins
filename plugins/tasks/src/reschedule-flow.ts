@@ -14,7 +14,7 @@ export interface Deps {
   activeFile(): TaskFileRef | null;
   frontmatter(file: TaskFileRef): Frontmatter | null | undefined;
   /** Ask the user. Resolves null when cancelled. */
-  ask(initial: { start: unknown; due: unknown }): Promise<Choice | null>;
+  ask(initial: { start: unknown; due: unknown }, today: string): Promise<Choice | null>;
   today(): string;
   /** Runs `mutate` on the live frontmatter of `file` (Obsidian: `processFrontMatter`). */
   update(file: TaskFileRef, mutate: (frontmatter: Frontmatter) => void): Promise<void>;
@@ -42,7 +42,7 @@ export async function rescheduleTask(deps: Deps): Promise<Result> {
 
   let choice: Choice | null;
   try {
-    choice = await deps.ask(initial);
+    choice = await deps.ask(initial, deps.today());
   } catch {
     deps.notify("Taskの日程変更に失敗しました。");
     return { status: "rejected", reason: "ask-failed" };

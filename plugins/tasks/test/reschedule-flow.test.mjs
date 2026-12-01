@@ -11,7 +11,7 @@ function setup({ fm = { type: "task", title: "T", start: "2026-08-01", due: "202
   const deps = {
     activeFile: () => active,
     frontmatter: () => fm,
-    ask: async () => {
+    ask: async (_initial, _today) => {
       log.asked += 1;
       if (askThrows) throw new Error("ui");
       if (activeAfter !== undefined) active = activeAfter;

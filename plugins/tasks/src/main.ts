@@ -16,7 +16,7 @@ export default class TasksPlugin extends Plugin {
     const deps: Deps = {
       activeFile: () => workspace.getActiveFile(),
       frontmatter: file => metadataCache.getFileCache(file as TFile)?.frontmatter,
-      ask: initial => askReschedule(this.app, initial),
+      ask: (initial, today) => askReschedule(this.app, initial, today),
       today: () => {
         const d = new Date();
         const pad = (n: number) => String(n).padStart(2, "0");

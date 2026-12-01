@@ -43,7 +43,7 @@ npm test
 ```
 
 ## Tasks（Reschedule Task）
-- コマンド「Reschedule Task (start / due)」。開いている Task の `start` / `due` を、1 つのフォームで変更する（Due: 変更しない・明日・3日後・1週間後・自由入力、Start: 変更しない・設定解除・今日・明日・1週間後・自由入力）。
+- コマンド「Reschedule Task (start / due)」。開いている Task の `start` / `due` を、1 つのフォームで変更する。選択中の値で何に変わるか（例: `2026-08-30 → 2026-08-12`）を、フォームにプレビューで表示し、不正な日付や Start が Due より後の場合は、理由を表示して「変更する」を押せなくする（Due: 変更しない・明日・3日後・1週間後・自由入力、Start: 変更しない・設定解除・今日・明日・1週間後・自由入力）。
 - 書き込みは `processFrontMatter` を 1 回だけ使い、`start` と `due` の 2 項目だけを変える。キャンセル・変更なし・不正な日付では書き込まない。
 - フォームを開いている間に、対象の Task が変わった（別のノートに移った、`start` / `due` / `type` が変わった）場合は、書かずに中止する。
 - 日付計算は、ObsidianCore の旧 `task_reschedule_utils.js` と同じ。`test/reschedule-parity.test.mjs` が、1 万通り以上の入力で、結果と例外メッセージの一致を確認する。
