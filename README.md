@@ -7,7 +7,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 |---|---|---|
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
 | `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
-| `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（いまは Create Idea） |
+| `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -72,3 +72,10 @@ npm test
 - 書き込みは `05-Idea/` への新規ノート 1 件だけ。既存のノートは変更しない。キャンセルでは何も作らない。
 - 旧実装にはなかったガード: タイトルを入力している間に Workspace / Project が使えない状態になった場合は、作成しない。テンプレートがない場合・作成に失敗した場合は、詳細を出さずに Notice で知らせる。ノートを開けなくても、作成済みなら成功として扱う。
 - `test/create-idea-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ答え・同じ選択で、質問・Notice・作成されるノートの一致を、1,000 通り以上のシナリオで確認する。
+
+## Entities（Idea の採用・採用取消・Archive）
+- コマンド: 「Adopt Idea into a Project」「Cancel Idea adoption」「Archive Idea」。旧 `adopt_idea` / `cancel_idea_adoption` / `archive_idea`（#233、`transition_idea.js`）を 1 行ずつ移植したもの。判定・拒否メッセージ・書き込みの条件は同じ。
+- 書き込みは `processFrontMatter` で、開いている Idea の `status` / `adopted_project` / `adopted_at` だけ。採用では 3 項目を一括で書き、取消では採用先と採用日を両方消す。`project`（関連先）・本文・ユーザーの項目・AI の出所は保持する。同じ Project への再採用は何も変えない（採用日も変えない）。旧 v1 の採用先なしの記録は、推測も補完もしない。
+- 実行直前に、Idea と関連する Workspace / Project のディスク上の YAML を読み直し、選択中に変わっていたら書かずに中止する（旧実装と同じ楽観的な排他。複数端末にまたがる排他ではない）。
+- `test/transition-parity.test.mjs` が、旧スクリプトと同じ Vault で、操作 × Idea の状態（18 種）× Project の構成（5 種）× Workspace の状態（4 種）× 選択中の変更（10 種）× 選択・確認・日付（6 種）の 2 万通り以上を実行し、結果・Notice・質問・書き込まれたバイト列・書き込み回数の一致を確認する。
+- 旧実装との意図した違い: Notice の文言から「Templater」を外した。Templater / Obsidian の API が無い場合の拒否（プラグインでは常にある）は移していない。

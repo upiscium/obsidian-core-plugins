@@ -1,5 +1,5 @@
 // Port of ObsidianCore `idea_meta_utils.js` (the parts Doctor needs).
-import type { Frontmatter } from "./types";
+type Frontmatter = Record<string, unknown>;
 
 const STATUSES = new Set(["active", "adopted", "archived"]);
 

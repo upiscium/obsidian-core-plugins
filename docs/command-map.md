@@ -13,7 +13,8 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `reschedule_task` | `tasks` / Reschedule Task (start / due) | `start`, `due` | 実機確認済み（旧実装との比較テストあり） |
 | `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` | `tasks` / Add parent Task、Add child Task、Remove Task dependency | `depends_on`（開いている Task、または選んだ Task） | 実機確認済み（旧実装との比較テストあり） |
 | `select_task_context` | `tasks` / Set Task Workspace / Project | `workspace`, `project`（開いている Task） | 実機確認済み（旧実装との比較テストあり） |
-| `create_idea` | `entities` / Create Idea | `05-Idea/` に新規ノート 1 件（既存ノートは変更しない） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
+| `create_idea` | `entities` / Create Idea | `05-Idea/` に新規ノート 1 件（既存ノートは変更しない） | 実機確認済み（旧実装との比較テストあり） |
+| `adopt_idea` / `cancel_idea_adoption` / `archive_idea` | `entities` / Adopt Idea into a Project、Cancel Idea adoption、Archive Idea | `status`, `adopted_project`, `adopted_at`（開いている Idea） | 実装済み・旧実装との比較テストあり（2 万通り以上）。**実機確認待ち** |
 
 ## 未移行
 行数は `01-script` の該当ファイル。
@@ -29,7 +30,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ### Idea / Entity 系（`entities` プラグインの候補）
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
 |---|---|---|---|---|
-| `adopt_idea` / `cancel_idea_adoption` / `archive_idea` | 241（3 本で共通） | `processFrontMatter` | `status`, `adopted_project`, `adopted_at` | #233 の契約（原子的な更新、再検証）をそのまま移す。比較テストを厚くする |
 | `select_idea_context` | 110 | `processFrontMatter` | `workspace`, `project` | 採用済みの Idea は拒否する規則を維持 |
 | `create_workspace` / `create_workspace_project` | 58 / 65 | `createFolder`, `processFrontMatter` | 新規ノート | 小さい |
 | `create_workspace_note` / `create_project_note` | 53 / 55 | `processFrontMatter` | `type`, `workspace` / `project` | 小さい |
@@ -68,5 +68,5 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
   - 自動実行を担う Startup の登録は、端末ごとの設定なので、プラグインのインストールだけでは切り替わらない。切り替えと戻しの手順を、端末ごとに文書化する。
 
 ## 次の候補の推奨
-1. Entities & Ideas の続き: `adopt_idea` / `cancel_idea_adoption` / `archive_idea`（#233 の契約。比較テストを厚くする）、`select_idea_context`、`create_workspace` 系。
+1. Entities & Ideas の続き: `select_idea_context`、`create_workspace` 系（`create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note`）。
 2. Recurring の生成（上の条件を満たしてから）。

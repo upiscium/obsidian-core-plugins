@@ -11,7 +11,7 @@ import {
   normalizeKnowledgeCategory, normalizeKnowledgeMaturity, normalizeKnowledgeSourceType, normalizeKnowledgeStatus,
   normalizeNoteCategory, normalizeNoteLifecycle
 } from "./meta";
-import { adoptionState, hasAdoptionValue, isActiveIdea, isStringArray, normalizeAdoptionDate, normalizeIdeaStatus } from "./idea";
+import { adoptionState, hasAdoptionValue, isActiveIdea, isStringArray, normalizeAdoptionDate, normalizeIdeaStatus } from "../../../../packages/shared/src/idea";
 
 type Entry = Item<Frontmatter>;
 

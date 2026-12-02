@@ -8,3 +8,4 @@ await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/preview.ts"], 
 await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/dependency-flow.ts"], outfile: ".test-build/tasks-dependency.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/context-flow.ts"], outfile: ".test-build/tasks-context.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/create-idea-flow.ts"], outfile: ".test-build/entities-create-idea.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/transition-flow.ts"], outfile: ".test-build/entities-transition.mjs" });
