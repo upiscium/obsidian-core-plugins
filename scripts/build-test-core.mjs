@@ -14,3 +14,5 @@ await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/create-enti
 await esbuild.build({ ...common, entryPoints: ["plugins/review/src/flows.ts"], outfile: ".test-build/review-flows.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/proposal.ts"], outfile: ".test-build/shared-proposal.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/knowledge-promotion.ts"], outfile: ".test-build/shared-knowledge-promotion.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/delete-task-flow.ts"], outfile: ".test-build/tasks-delete.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/delete-entity-flow.ts"], outfile: ".test-build/entities-delete.mjs" });

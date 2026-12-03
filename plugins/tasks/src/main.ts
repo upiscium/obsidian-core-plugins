@@ -3,11 +3,14 @@ import { addChildDependency, addParentDependency, removeDependency, type Deps, t
 import { askReschedule } from "./modal";
 import { rescheduleTask, type Deps as RescheduleDeps } from "./reschedule-flow";
 import { selectTaskContext, type Deps as ContextDeps } from "./context-flow";
+import { deleteTask, type Deps as DeleteDeps, type TaskFile } from "./delete-task-flow";
+import { promptText } from "./prompt";
 import { choose } from "./suggest";
 
 export default class TasksPlugin extends Plugin {
   async onload() {
     this.addCommand({ id: "reschedule-task", name: "Reschedule Task (start / due)", callback: () => { void this.reschedule(); } });
+    this.addCommand({ id: "delete-task", name: "Delete Task (move to trash)", callback: () => { void this.deleteTask(); } });
     this.addCommand({ id: "set-task-context", name: "Set Task Workspace / Project", callback: () => { void this.context(); } });
     this.addCommand({ id: "add-parent-dependency", name: "Add parent Task (depends on)", callback: () => { void this.dependency(addParentDependency); } });
     this.addCommand({ id: "add-child-dependency", name: "Add child Task (blocked by this)", callback: () => { void this.dependency(addChildDependency); } });
@@ -30,6 +33,21 @@ export default class TasksPlugin extends Plugin {
       notify: message => { new Notice(message); }
     };
     await rescheduleTask(deps);
+  }
+
+  private async deleteTask() {
+    const { workspace, metadataCache, vault } = this.app;
+    const deps: DeleteDeps = {
+      activeFile: () => workspace.getActiveFile() as unknown as TaskFile | null,
+      entryAt: path => vault.getAbstractFileByPath(path),
+      frontmatter: file => metadataCache.getFileCache(file as unknown as TFile)?.frontmatter,
+      confirm: ({ title, token }) => promptText(this.app, `Type ${token}`, {
+        submitLabel: "削除", description: `Task「${title}」をゴミ箱へ移動します。確認のため ${token} と入力してください。` }),
+      // Write: moves this one note to the local Obsidian trash (.trash). Nothing else is touched.
+      trash: file => vault.trash(file as unknown as TFile, false),
+      notify: message => { new Notice(message); }
+    };
+    await deleteTask(deps);
   }
 
   private async context() {

@@ -1,6 +1,7 @@
-import { Notice, Plugin, parseYaml, type TFile } from "obsidian";
+import { Notice, Plugin, parseYaml, type TFile, type TFolder } from "obsidian";
 import { createProjectNote, createWorkspace, createWorkspaceNote, createWorkspaceProject, type Deps as EntityDeps, type NoteRef, type TemplateName } from "./create-entity-flow";
 import { createIdea, type Deps } from "./create-idea-flow";
+import { deleteEntity, type Deps as DeleteDeps, type VaultEntry } from "./delete-entity-flow";
 import { selectIdeaContext, type Deps as ContextDeps } from "./idea-context-flow";
 import { promptText } from "./prompt";
 import { choose } from "./suggest";
@@ -15,10 +16,27 @@ export default class EntitiesPlugin extends Plugin {
     this.addCommand({ id: "create-workspace-project", name: "Create Project in this Workspace", callback: () => { void this.createEntity(createWorkspaceProject); } });
     this.addCommand({ id: "create-workspace-note", name: "Create Workspace Note", callback: () => { void this.createEntity(createWorkspaceNote); } });
     this.addCommand({ id: "create-project-note", name: "Create Project Note", callback: () => { void this.createEntity(createProjectNote); } });
+    this.addCommand({ id: "delete-entity", name: "Delete Project / Workspace (move folder to trash)", callback: () => { void this.deleteEntity(); } });
     this.addCommand({ id: "set-idea-context", name: "Set Idea Workspace / Project", callback: () => { void this.ideaContext(); } });
     this.addCommand({ id: "adopt-idea", name: "Adopt Idea into a Project", callback: () => { void this.transition("adopt"); } });
     this.addCommand({ id: "cancel-idea-adoption", name: "Cancel Idea adoption", callback: () => { void this.transition("revoke"); } });
     this.addCommand({ id: "archive-idea", name: "Archive Idea", callback: () => { void this.transition("archive"); } });
+  }
+
+  private async deleteEntity() {
+    const { workspace, metadataCache, vault } = this.app;
+    const deps: DeleteDeps = {
+      activeFile: () => workspace.getActiveFile() as unknown as VaultEntry | null,
+      entryAt: path => vault.getAbstractFileByPath(path) as unknown as VaultEntry | null,
+      frontmatter: file => metadataCache.getFileCache(file as unknown as TFile)?.frontmatter,
+      prompt: (token, { files, subfolders }) => promptText(this.app, `Type ${token}`, {
+        submitLabel: "削除",
+        description: `フォルダ全体（ファイル ${files} 件、サブフォルダ ${subfolders} 件）をゴミ箱へ移動します。他のノートからのリンクは書き換えません。` }),
+      // Write: moves the canonical Entry folder and its contents to the local Obsidian trash (.trash).
+      trash: folder => vault.trash(folder as unknown as TFolder, false),
+      notify: message => { new Notice(message); }
+    };
+    await deleteEntity(deps);
   }
 
   private async createEntity(flow: (deps: EntityDeps) => Promise<unknown>) {

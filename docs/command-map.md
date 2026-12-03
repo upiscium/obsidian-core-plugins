@@ -17,7 +17,9 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `adopt_idea` / `cancel_idea_adoption` / `archive_idea` | `entities` / Adopt Idea into a Project、Cancel Idea adoption、Archive Idea | `status`, `adopted_project`, `adopted_at`（開いている Idea） | 実機確認済み（旧実装との比較テストあり。候補探索で frontmatter のないノートを無視する点だけ意図した違い） |
 | `select_idea_context` | `entities` / Set Idea Workspace / Project | `workspace`, `project`（開いている Idea。採用履歴のある Idea は拒否） | 実機確認済み（旧実装との比較テストあり） |
 | `create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note` | `entities` / Create Workspace、Create Project in this Workspace、Create Workspace Note、Create Project Note | 新規ノート 1 件と、その frontmatter の初期化（既存ノートは変更しない） | 実機確認済み（旧実装との比較テストあり） |
-| `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` | `review` / Discard proposal、Keep proposal as Idea、Promote note to Knowledge | 提案ノートの削除（ゴミ箱）、ノートの移動と内容の書き換え（失敗時は元に戻す）、昇格後の frontmatter の整理 | 実装済み・旧実装との比較テストあり（成功・失敗・ロールバックを含む）。**実機確認待ち** |
+| `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` | `review` / Discard proposal、Keep proposal as Idea、Promote note to Knowledge | 提案ノートの削除（ゴミ箱）、ノートの移動と内容の書き換え（失敗時は元に戻す）、昇格後の frontmatter の整理 | 実機確認済み（旧実装との比較テストあり。成功・失敗・ロールバックを含む） |
+| `delete_task` | `tasks` / Delete Task (move to trash) | 開いている Task 1 件をローカルの `.trash` へ（#241 の仕様） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
+| `delete_entity` | `entities` / Delete Project / Workspace (move folder to trash) | Entry のフォルダ全体をローカルの `.trash` へ | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
 
 ## 未移行
 行数は `01-script` の該当ファイル。
@@ -25,7 +27,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ### Task 系（`tasks` プラグインの候補）
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
 |---|---|---|---|---|
-| `delete_task` | 89 | `vault.trash` | なし（ノートをゴミ箱へ） | 取り消しに手間がかかる。#241 の仕様（完了済みのみ削除など）の確認が先 |
 | `create_recurring_task` | 191 | `createFolder`, `vault.create` | 新規ノート | Recurring の自動生成と競合しないよう、単一 Writer の確認が必要 |
 | `generate_recurring_tasks` | 92 | `createFolder`, `vault.create` | 新規ノート | **自動 Writer（Startup から呼ばれる）。移行は最後**。プラグイン化の対象外とする案もある |
 | Task の作成（`create_task` / `backlog_task` / `task_create_flow`） | 約 150〜240 | `vault.create` | 新規ノート | QuickAdd 経由（`00-command` には入口がない）。範囲が大きい |
@@ -34,7 +35,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
 |---|---|---|---|---|
 | `rename_entity` | 376 | `processFrontMatter`, `vault.rename` | 参照の一括更新を伴う | **大きく危険**。Rename の参照更新は後回し |
-| `delete_entity` | 135 | `vault.trash` | なし | 同上 |
 
 ### Work / Finance 系（後回し）
 | 旧コマンド | 行 | 書き込み | 移行の見立て |

@@ -1,13 +1,14 @@
 import { type App, Modal, Setting } from "obsidian";
 
 /** Ask for one line of text. Resolves null when dismissed or cancelled. */
-export function promptText(app: App, label: string): Promise<string | null> {
+export function promptText(app: App, label: string, options: { submitLabel?: string; description?: string } = {}): Promise<string | null> {
   return new Promise(resolve => {
     let done = false;
     const modal = new (class extends Modal {
       private value = "";
       onOpen() {
         this.contentEl.createEl("h3", { text: label });
+        if (options.description) this.contentEl.createEl("p", { text: options.description });
         new Setting(this.contentEl).addText(t => {
           t.onChange(v => { this.value = v; });
           t.inputEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(this.value); } });
@@ -15,7 +16,7 @@ export function promptText(app: App, label: string): Promise<string | null> {
         });
         new Setting(this.contentEl)
           .addButton(b => b.setButtonText("キャンセル").onClick(() => this.close()))
-          .addButton(b => b.setButtonText("作成").setCta().onClick(() => submit(this.value)));
+          .addButton(b => b.setButtonText(options.submitLabel ?? "作成").setCta().onClick(() => submit(this.value)));
       }
       onClose() { this.contentEl.empty(); if (!done) { done = true; resolve(null); } }
     })(app);
