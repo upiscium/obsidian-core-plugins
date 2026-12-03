@@ -189,6 +189,40 @@ test("adoption writes the three fields together; revoke clears them; related pro
   assert.equal(after.project, "[[10-Project/Project1]]");
 });
 
+test("a note without frontmatter under 10-Project is skipped (intended difference: the legacy script refuses to adopt at all)", async () => {
+  const addNoise = env => {
+    for (const [name, raw] of [["NoFrontmatter", "just some text, no frontmatter\n"], ["Broken", "---\n[1, 2]\n---\nbody\n"], ["Unclosed", "---\ntype: project\n"]]) {
+      env.files.set(`10-Project/${name}.md`, { path: `10-Project/${name}.md`, basename: name, extension: "md", stat: { mtime: 1, size: raw.length }, raw });
+    }
+  };
+  const legacy = harness({ projects: [P("planning")] }); addNoise(legacy);
+  assert.equal((await runLegacy(legacy, "adopt")).status, "refused");
+
+  const port = harness({ projects: [P("planning")] }); addNoise(port);
+  assert.deepEqual(await transitionIdea(port.deps, "adopt"), { status: "adopted" });
+  assert.equal(parse(port.files.get("05-Idea/Idea.md").raw).adopted_project, "[[10-Project/Project1]]");
+  // The noise notes are never offered as candidates and never touched.
+  assert.deepEqual(port.asked[0][1], ["10-Project/Project1.md"]);
+  assert.equal(port.files.get("10-Project/NoFrontmatter.md").raw, "just some text, no frontmatter\n");
+
+  // With only noise there is still nothing to adopt into.
+  const onlyNoise = harness({ projects: [] }); addNoise(onlyNoise);
+  assert.deepEqual(await transitionIdea(onlyNoise.deps, "adopt"), { status: "refused" });
+  assert.equal(onlyNoise.writes, 0);
+});
+
+test("a source Idea or Workspace without frontmatter still refuses", async () => {
+  const noFmIdea = harness({ projects: [P("planning")] });
+  noFmIdea.files.get("05-Idea/Idea.md").raw = "no frontmatter at all\n";
+  assert.equal((await transitionIdea(noFmIdea.deps, "adopt")).status, "refused");
+  assert.equal(noFmIdea.writes, 0);
+
+  const noFmWorkspace = harness({ projects: [P("planning")] });
+  noFmWorkspace.files.get("03-Workspace/Studio.md").raw = "plain\n";
+  assert.equal((await transitionIdea(noFmWorkspace.deps, "adopt")).status, "refused");
+  assert.equal(noFmWorkspace.writes, 0);
+});
+
 test("notices never contain exception text, file contents or YAML", async () => {
   const env = harness({ projects: [P("planning")], parseThrows: true });
   await transitionIdea(env.deps, "adopt");

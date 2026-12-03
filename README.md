@@ -78,4 +78,4 @@ npm test
 - 書き込みは `processFrontMatter` で、開いている Idea の `status` / `adopted_project` / `adopted_at` だけ。採用では 3 項目を一括で書き、取消では採用先と採用日を両方消す。`project`（関連先）・本文・ユーザーの項目・AI の出所は保持する。同じ Project への再採用は何も変えない（採用日も変えない）。旧 v1 の採用先なしの記録は、推測も補完もしない。
 - 実行直前に、Idea と関連する Workspace / Project のディスク上の YAML を読み直し、選択中に変わっていたら書かずに中止する（旧実装と同じ楽観的な排他。複数端末にまたがる排他ではない）。
 - `test/transition-parity.test.mjs` が、旧スクリプトと同じ Vault で、操作 × Idea の状態（18 種）× Project の構成（5 種）× Workspace の状態（4 種）× 選択中の変更（10 種）× 選択・確認・日付（6 種）の 2 万通り以上を実行し、結果・Notice・質問・書き込まれたバイト列・書き込み回数の一致を確認する。
-- 旧実装との意図した違い: Notice の文言から「Templater」を外した。Templater / Obsidian の API が無い場合の拒否（プラグインでは常にある）は移していない。
+- 旧実装との意図した違い: (1) Notice の文言から「Templater」を外した。(2) Templater / Obsidian の API が無い場合の拒否（プラグインでは常にある）は移していない。(3) **採用先の候補を探すとき、`10-Project/` 配下の frontmatter のないノート（または frontmatter が読めないノート）は、Project ではないので無視する**（旧実装は、そのようなノートが 1 つでもあると、採用全体を「参照ノートのfrontmatterを確認してください」で拒否していた）。Idea 本体・Workspace・関連する Project の frontmatter が読めない場合は、これまでどおり拒否する。

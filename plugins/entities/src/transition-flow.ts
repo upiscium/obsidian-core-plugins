@@ -1,6 +1,7 @@
 // Idea transitions: Adopt (to a Project) / Cancel adoption / Archive.
-// Line-by-line port of ObsidianCore transition_idea.js (#233): same checks, same refusal
-// messages, same optimistic-concurrency boundary. The Obsidian / Templater API is injected via
+// Port of ObsidianCore transition_idea.js (#233): same checks, same refusal messages, same
+// optimistic-concurrency boundary. One intended difference: while searching Project candidates,
+// a note under 10-Project/ without a usable frontmatter block is skipped instead of aborting Adopt. The Obsidian / Templater API is injected via
 // `Deps`, so tests can drive the legacy script and this port against the same fake Vault.
 import { inspectReference, normalizeLinkpath } from "../../../packages/shared/src/reference";
 import { isProjectActiveStatus, isWorkspaceActiveLifecycle } from "../../../packages/shared/src/entity";
@@ -30,6 +31,9 @@ export type Outcome = "adopted" | "revoked" | "archived" | "unchanged" | "cancel
 
 export async function transitionIdea(deps: Deps, action: Action): Promise<{ status: Outcome }> {
   class Refusal extends Error {}
+  // A note without a usable frontmatter block. While searching Project candidates this is not an
+  // error: such a note simply is not a Project. Everywhere else it still refuses.
+  class NoFrontmatter extends Refusal {}
   const refuse = (message: string): never => { throw new Refusal(message); };
   const retry = (): never => refuse("Ideaまたは参照先が変更されました。キャッシュの更新を待ち、最初から実行してください。");
   const repair = (): never => refuse("採用履歴が不完全です。Idea adoptionの手動照合手順で正式なProjectと実際の採用日を確認してください。自動補完はしません。");
@@ -53,9 +57,9 @@ export async function transitionIdea(deps: Deps, action: Action): Promise<{ stat
     const raw = await deps.read(file);
     if (deps.fileByPath(path) !== file || file.path !== path || !sameVersion(file, stamp)) retry();
     const match = typeof raw === "string" && raw.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-    if (!match) refuse("参照ノートのfrontmatterを確認してください。");
+    if (!match) throw new NoFrontmatter("参照ノートのfrontmatterを確認してください。");
     const fm = deps.parseYaml((match as RegExpMatchArray)[1]);
-    if (!fm || typeof fm !== "object" || Array.isArray(fm)) refuse("参照ノートのfrontmatterが無効です。");
+    if (!fm || typeof fm !== "object" || Array.isArray(fm)) throw new NoFrontmatter("参照ノートのfrontmatterが無効です。");
     const snapshot = { file, path, stamp, fm, keys };
     assertCurrent(snapshot);
     return snapshot;
@@ -94,7 +98,13 @@ export async function transitionIdea(deps: Deps, action: Action): Promise<{ stat
       if (initial.fm.status === "archived") refuse("Archived Ideaは採用できません。");
       const candidates: any[] = [];
       for (const file of deps.markdownFiles().filter(f => validFile(f, "10-Project"))) {
-        const snapshot = await readSnapshot(file, projectKeys);
+        let snapshot: Awaited<ReturnType<typeof readSnapshot>>;
+        try {
+          snapshot = await readSnapshot(file, projectKeys);
+        } catch (error) {
+          if (error instanceof NoFrontmatter) continue; // not a Project: not a candidate, not an error
+          throw error;
+        }
         if (snapshot.fm.type !== "project" || !isProjectActiveStatus(snapshot.fm.status)) continue;
         // Invalid, stale, ambiguous or foreign owners are not selectable.
         try {
