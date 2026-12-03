@@ -79,3 +79,9 @@ npm test
 - 実行直前に、Idea と関連する Workspace / Project のディスク上の YAML を読み直し、選択中に変わっていたら書かずに中止する（旧実装と同じ楽観的な排他。複数端末にまたがる排他ではない）。
 - `test/transition-parity.test.mjs` が、旧スクリプトと同じ Vault で、操作 × Idea の状態（18 種）× Project の構成（5 種）× Workspace の状態（4 種）× 選択中の変更（10 種）× 選択・確認・日付（6 種）の 2 万通り以上を実行し、結果・Notice・質問・書き込まれたバイト列・書き込み回数の一致を確認する。
 - 旧実装との意図した違い: (1) Notice の文言から「Templater」を外した。(2) Templater / Obsidian の API が無い場合の拒否（プラグインでは常にある）は移していない。(3) **採用先の候補を探すとき、`10-Project/` 配下の frontmatter のないノート（または frontmatter が読めないノート）は、Project ではないので無視する**（旧実装は、そのようなノートが 1 つでもあると、採用全体を「参照ノートのfrontmatterを確認してください」で拒否していた）。Idea 本体・Workspace・関連する Project の frontmatter が読めない場合は、これまでどおり拒否する。
+
+## Entities（Idea の Workspace / Project の設定）
+- コマンド: 「Set Idea Workspace / Project」。旧 `select_idea_context`（#235）と同じ質問・同じ Notice・同じ結果。
+- 書き込みは `processFrontMatter` で `workspace` と `project` の 2 項目だけ。採用中・採用履歴のある Idea（`status: adopted`、または `adopted_project` / `adopted_at` が入っているもの）は変更を拒否する（先に採用取消または履歴の修復が必要）。
+- 実行直前に、選んだ Workspace / Project が今も有効かを再確認する。選んでいる間に Idea が採用された・`workspace` / `project` が変わった・別のノートに移った場合は、書かずに中止する。
+- `test/idea-context-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ選択手順で、質問・Notice・結果の一致を確認する。

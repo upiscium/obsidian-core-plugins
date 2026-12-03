@@ -1,5 +1,6 @@
 import { Notice, Plugin, parseYaml, type TFile } from "obsidian";
 import { createIdea, type Deps } from "./create-idea-flow";
+import { selectIdeaContext, type Deps as ContextDeps } from "./idea-context-flow";
 import { promptText } from "./prompt";
 import { choose } from "./suggest";
 import { transitionIdea, type Action, type Deps as TransitionDeps, type VaultFile } from "./transition-flow";
@@ -9,9 +10,25 @@ const TEMPLATE_PATH = "98-System/03-template/01-note/idea-note-template.md";
 export default class EntitiesPlugin extends Plugin {
   async onload() {
     this.addCommand({ id: "create-idea", name: "Create Idea", callback: () => { void this.createIdea(); } });
+    this.addCommand({ id: "set-idea-context", name: "Set Idea Workspace / Project", callback: () => { void this.ideaContext(); } });
     this.addCommand({ id: "adopt-idea", name: "Adopt Idea into a Project", callback: () => { void this.transition("adopt"); } });
     this.addCommand({ id: "cancel-idea-adoption", name: "Cancel Idea adoption", callback: () => { void this.transition("revoke"); } });
     this.addCommand({ id: "archive-idea", name: "Archive Idea", callback: () => { void this.transition("archive"); } });
+  }
+
+  private async ideaContext() {
+    const { workspace, metadataCache, fileManager, vault } = this.app;
+    const deps: ContextDeps = {
+      activeFile: () => workspace.getActiveFile(),
+      markdownFiles: () => vault.getMarkdownFiles(),
+      frontmatter: file => metadataCache.getFileCache(file as TFile)?.frontmatter,
+      makeLink: (target, sourcePath, alias) => fileManager.generateMarkdownLink(target as TFile, sourcePath, undefined, alias),
+      choose: (prompt, labels, values) => choose(this.app, prompt, labels, values),
+      // Write: only `workspace` / `project` of the open Idea, inside processFrontMatter, after a live re-check.
+      update: (file, mutate) => fileManager.processFrontMatter(file as TFile, mutate),
+      notify: message => { new Notice(message); }
+    };
+    await selectIdeaContext(deps);
   }
 
   private async transition(action: Action) {
