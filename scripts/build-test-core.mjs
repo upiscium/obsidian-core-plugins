@@ -10,3 +10,4 @@ await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/context-flow.t
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/create-idea-flow.ts"], outfile: ".test-build/entities-create-idea.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/transition-flow.ts"], outfile: ".test-build/entities-transition.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/idea-context-flow.ts"], outfile: ".test-build/entities-idea-context.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/create-entity-flow.ts"], outfile: ".test-build/entities-create-entity.mjs" });

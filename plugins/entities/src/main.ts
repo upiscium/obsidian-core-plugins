@@ -1,4 +1,5 @@
 import { Notice, Plugin, parseYaml, type TFile } from "obsidian";
+import { createProjectNote, createWorkspace, createWorkspaceNote, createWorkspaceProject, type Deps as EntityDeps, type NoteRef, type TemplateName } from "./create-entity-flow";
 import { createIdea, type Deps } from "./create-idea-flow";
 import { selectIdeaContext, type Deps as ContextDeps } from "./idea-context-flow";
 import { promptText } from "./prompt";
@@ -10,10 +11,49 @@ const TEMPLATE_PATH = "98-System/03-template/01-note/idea-note-template.md";
 export default class EntitiesPlugin extends Plugin {
   async onload() {
     this.addCommand({ id: "create-idea", name: "Create Idea", callback: () => { void this.createIdea(); } });
+    this.addCommand({ id: "create-workspace", name: "Create Workspace", callback: () => { void this.createEntity(createWorkspace); } });
+    this.addCommand({ id: "create-workspace-project", name: "Create Project in this Workspace", callback: () => { void this.createEntity(createWorkspaceProject); } });
+    this.addCommand({ id: "create-workspace-note", name: "Create Workspace Note", callback: () => { void this.createEntity(createWorkspaceNote); } });
+    this.addCommand({ id: "create-project-note", name: "Create Project Note", callback: () => { void this.createEntity(createProjectNote); } });
     this.addCommand({ id: "set-idea-context", name: "Set Idea Workspace / Project", callback: () => { void this.ideaContext(); } });
     this.addCommand({ id: "adopt-idea", name: "Adopt Idea into a Project", callback: () => { void this.transition("adopt"); } });
     this.addCommand({ id: "cancel-idea-adoption", name: "Cancel Idea adoption", callback: () => { void this.transition("revoke"); } });
     this.addCommand({ id: "archive-idea", name: "Archive Idea", callback: () => { void this.transition("archive"); } });
+  }
+
+  private async createEntity(flow: (deps: EntityDeps) => Promise<unknown>) {
+    const { workspace, metadataCache, fileManager, vault } = this.app;
+    const dirs: Record<TemplateName, string> = {
+      "workspace-entry-template": "98-System/03-template/00-entry",
+      "project-entry-template": "98-System/03-template/00-entry",
+      "workspace-note-template": "98-System/03-template/01-note",
+      "project-note-template": "98-System/03-template/01-note"
+    };
+    const deps: EntityDeps = {
+      activeFile: () => {
+        const file = workspace.getActiveFile();
+        return file ? Object.assign(file, { parentPath: file.parent?.path ?? null }) as unknown as NoteRef : null;
+      },
+      frontmatter: file => metadataCache.getFileCache(file as TFile)?.frontmatter,
+      prompt: label => promptText(this.app, label),
+      readTemplate: async name => {
+        const file = vault.getFileByPath(`${dirs[name]}/${name}.md`) ?? metadataCache.getFirstLinkpathDest(name, "");
+        return file ? vault.read(file) : null;
+      },
+      exists: path => vault.getAbstractFileByPath(path) !== null,
+      createFolder: async path => { await vault.createFolder(path); },
+      // Write: one new note (never modifies an existing one), then its own frontmatter initialization.
+      create: async (path, content) => {
+        const file = await vault.create(path, content);
+        return Object.assign(file, { parentPath: file.parent?.path ?? null }) as unknown as NoteRef;
+      },
+      open: async file => { await workspace.getLeaf(false).openFile(file as unknown as TFile); },
+      update: (file, mutate) => fileManager.processFrontMatter(file as unknown as TFile, mutate),
+      makeLink: (target, sourcePath) => fileManager.generateMarkdownLink(target as TFile, sourcePath),
+      uuid: () => crypto.randomUUID(),
+      notify: message => { new Notice(message); }
+    };
+    await flow(deps);
   }
 
   private async ideaContext() {

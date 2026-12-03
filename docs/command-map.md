@@ -16,6 +16,7 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `create_idea` | `entities` / Create Idea | `05-Idea/` に新規ノート 1 件（既存ノートは変更しない） | 実機確認済み（旧実装との比較テストあり） |
 | `adopt_idea` / `cancel_idea_adoption` / `archive_idea` | `entities` / Adopt Idea into a Project、Cancel Idea adoption、Archive Idea | `status`, `adopted_project`, `adopted_at`（開いている Idea） | 実機確認済み（旧実装との比較テストあり。候補探索で frontmatter のないノートを無視する点だけ意図した違い） |
 | `select_idea_context` | `entities` / Set Idea Workspace / Project | `workspace`, `project`（開いている Idea。採用履歴のある Idea は拒否） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
+| `create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note` | `entities` / Create Workspace、Create Project in this Workspace、Create Workspace Note、Create Project Note | 新規ノート 1 件と、その frontmatter の初期化（既存ノートは変更しない） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
 
 ## 未移行
 行数は `01-script` の該当ファイル。
@@ -31,8 +32,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ### Idea / Entity 系（`entities` プラグインの候補）
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
 |---|---|---|---|---|
-| `create_workspace` / `create_workspace_project` | 58 / 65 | `createFolder`, `processFrontMatter` | 新規ノート | 小さい |
-| `create_workspace_note` / `create_project_note` | 53 / 55 | `processFrontMatter` | `type`, `workspace` / `project` | 小さい |
 | `rename_entity` | 376 | `processFrontMatter`, `vault.rename` | 参照の一括更新を伴う | **大きく危険**。Rename の参照更新は後回し |
 | `delete_entity` | 135 | `vault.trash` | なし | 同上 |
 

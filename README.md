@@ -7,7 +7,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 |---|---|---|
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
 | `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
-| `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive） |
+| `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -85,3 +85,10 @@ npm test
 - 書き込みは `processFrontMatter` で `workspace` と `project` の 2 項目だけ。採用中・採用履歴のある Idea（`status: adopted`、または `adopted_project` / `adopted_at` が入っているもの）は変更を拒否する（先に採用取消または履歴の修復が必要）。
 - 実行直前に、選んだ Workspace / Project が今も有効かを再確認する。選んでいる間に Idea が採用された・`workspace` / `project` が変わった・別のノートに移った場合は、書かずに中止する。
 - `test/idea-context-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ選択手順で、質問・Notice・結果の一致を確認する。
+
+## Entities（Workspace / Project / Note の作成）
+- コマンド: 「Create Workspace」「Create Project in this Workspace」「Create Workspace Note」「Create Project Note」。旧 `create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note` と、同じ質問・同じ Notice・同じ結果（作られるノートと frontmatter）。
+- 書き込みは、新規ノート 1 件と、そのノート自身の frontmatter の初期化（`type` / `uid` / `title` / 親へのリンクなど）だけ。既存のノートは変更しない。同名のノートがあれば拒否する。
+- Templater の `find_tfile` / `create_new` の代わりに、テンプレート（`98-System/03-template/` 配下。4 つとも Templater の構文を含まない）を読み込んで作成する。テンプレートがなければ、旧実装と同じメッセージで拒否する。
+- 旧実装にはなかった点: ノートは作ったが frontmatter の初期化に失敗した場合は、詳細を出さずにその旨を Notice で知らせる。
+- `test/create-entity-parity.test.mjs` が、旧 4 スクリプトと同じ Vault・同じ名前の入力（14 種）・テンプレートの有無・フォルダの有無・作成失敗で、プロンプト・Notice・作成物・最終的な frontmatter の一致を確認する。
