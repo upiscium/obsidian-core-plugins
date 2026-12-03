@@ -11,3 +11,6 @@ await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/create-idea
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/transition-flow.ts"], outfile: ".test-build/entities-transition.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/idea-context-flow.ts"], outfile: ".test-build/entities-idea-context.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/create-entity-flow.ts"], outfile: ".test-build/entities-create-entity.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/review/src/flows.ts"], outfile: ".test-build/review-flows.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/proposal.ts"], outfile: ".test-build/shared-proposal.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/knowledge-promotion.ts"], outfile: ".test-build/shared-knowledge-promotion.mjs" });

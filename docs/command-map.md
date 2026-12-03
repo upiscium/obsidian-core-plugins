@@ -15,8 +15,9 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `select_task_context` | `tasks` / Set Task Workspace / Project | `workspace`, `project`（開いている Task） | 実機確認済み（旧実装との比較テストあり） |
 | `create_idea` | `entities` / Create Idea | `05-Idea/` に新規ノート 1 件（既存ノートは変更しない） | 実機確認済み（旧実装との比較テストあり） |
 | `adopt_idea` / `cancel_idea_adoption` / `archive_idea` | `entities` / Adopt Idea into a Project、Cancel Idea adoption、Archive Idea | `status`, `adopted_project`, `adopted_at`（開いている Idea） | 実機確認済み（旧実装との比較テストあり。候補探索で frontmatter のないノートを無視する点だけ意図した違い） |
-| `select_idea_context` | `entities` / Set Idea Workspace / Project | `workspace`, `project`（開いている Idea。採用履歴のある Idea は拒否） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
-| `create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note` | `entities` / Create Workspace、Create Project in this Workspace、Create Workspace Note、Create Project Note | 新規ノート 1 件と、その frontmatter の初期化（既存ノートは変更しない） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
+| `select_idea_context` | `entities` / Set Idea Workspace / Project | `workspace`, `project`（開いている Idea。採用履歴のある Idea は拒否） | 実機確認済み（旧実装との比較テストあり） |
+| `create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note` | `entities` / Create Workspace、Create Project in this Workspace、Create Workspace Note、Create Project Note | 新規ノート 1 件と、その frontmatter の初期化（既存ノートは変更しない） | 実機確認済み（旧実装との比較テストあり） |
+| `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` | `review` / Discard proposal、Keep proposal as Idea、Promote note to Knowledge | 提案ノートの削除（ゴミ箱）、ノートの移動と内容の書き換え（失敗時は元に戻す）、昇格後の frontmatter の整理 | 実装済み・旧実装との比較テストあり（成功・失敗・ロールバックを含む）。**実機確認待ち** |
 
 ## 未移行
 行数は `01-script` の該当ファイル。
@@ -34,14 +35,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 |---|---|---|---|---|
 | `rename_entity` | 376 | `processFrontMatter`, `vault.rename` | 参照の一括更新を伴う | **大きく危険**。Rename の参照更新は後回し |
 | `delete_entity` | 135 | `vault.trash` | なし | 同上 |
-
-### Review / Knowledge 系（`review` プラグインの候補）
-| 旧コマンド | 行 | 書き込み | 移行の見立て |
-|---|---|---|---|
-| `keep_proposal_as_idea` | 229 | `createFolder`, `vault.modify`, `vault.rename` | 出所の検証（SHA）と失敗時の巻き戻しが核心。#220 の方針で Human 操作のみ |
-| `discard_proposal` | 54 | `vault.trash` | 小さい |
-| `promote_to_knowledge` | 152 | `processFrontMatter`, `vault.modify`, `vault.rename` | #235 で採用情報の除去を追加済み |
-| `create_knowledge` | — | （入口のみ。スクリプトなし） | テンプレート経由 |
 
 ### Work / Finance 系（後回し）
 | 旧コマンド | 行 | 書き込み | 移行の見立て |

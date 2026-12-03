@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-review",
+  "name": "Upiscium Core Review",
+  "version": "0.0.1",
+  "minAppVersion": "1.6.0",
+  "description": "Human review actions for AI proposals and promotable notes: discard, keep as Idea, promote to Knowledge.",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}

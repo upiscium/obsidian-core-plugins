@@ -8,6 +8,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
 | `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
 | `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
+| `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea として保持、Knowledge への昇格） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -92,3 +93,9 @@ npm test
 - Templater の `find_tfile` / `create_new` の代わりに、テンプレート（`98-System/03-template/` 配下。4 つとも Templater の構文を含まない）を読み込んで作成する。テンプレートがなければ、旧実装と同じメッセージで拒否する。
 - 旧実装にはなかった点: ノートは作ったが frontmatter の初期化に失敗した場合は、詳細を出さずにその旨を Notice で知らせる。
 - `test/create-entity-parity.test.mjs` が、旧 4 スクリプトと同じ Vault・同じ名前の入力（14 種）・テンプレートの有無・フォルダの有無・作成失敗で、プロンプト・Notice・作成物・最終的な frontmatter の一致を確認する。
+
+## Review（提案の破棄 / Idea として保持 / Knowledge への昇格）
+- コマンド: 「Discard proposal」「Keep proposal as Idea」「Promote note to Knowledge」。旧 `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` と、同じ質問・同じ Notice・同じ結果（成功、失敗、ロールバックを含む）。AI の実行や権限は持たない（Human 操作のみ）。
+- 書き込み: 破棄はゴミ箱へ移動（ユーザーの削除設定に従う）。「Idea として保持」と「昇格」は、ノートを移動して内容を書き換える。途中で失敗した場合は、元のパスと内容に戻す（ロールバック。戻せなかった場合は、その旨を Notice で知らせる）。提案の出所（SHA）の検証は、旧実装と同じ部品（`packages/shared`）を使う。
+- 旧実装にはなかったガード: 確認・選択している間に、ノートが編集された・別の名前に変えられた・消された、移動先が作られた、同じ提案の Idea が作られた、Workspace / Project が使えなくなった場合は、何も移動せず、何も上書きせずに中止する。「Idea として保持」で、タイトルがファイル名にできない（記号だけなど）場合は、例外で落ちずに Notice で知らせる。
+- `test/utils-parity.test.mjs`（共有部品の一致）と `test/flows-parity.test.mjs`（3 コマンドの成功・失敗・ロールバックを含む 数千通りのシナリオの一致）、`test/flows-guards.test.mjs`（上のガード）がある。
