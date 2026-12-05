@@ -18,8 +18,9 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `select_idea_context` | `entities` / Set Idea Workspace / Project | `workspace`, `project`（開いている Idea。採用履歴のある Idea は拒否） | 実機確認済み（旧実装との比較テストあり） |
 | `create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note` | `entities` / Create Workspace、Create Project in this Workspace、Create Workspace Note、Create Project Note | 新規ノート 1 件と、その frontmatter の初期化（既存ノートは変更しない） | 実機確認済み（旧実装との比較テストあり） |
 | `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` | `review` / Discard proposal、Keep proposal as Idea、Promote note to Knowledge | 提案ノートの削除（ゴミ箱）、ノートの移動と内容の書き換え（失敗時は元に戻す）、昇格後の frontmatter の整理 | 実機確認済み（旧実装との比較テストあり。成功・失敗・ロールバックを含む） |
-| `delete_task` | `tasks` / Delete Task (move to trash) | 開いている Task 1 件をローカルの `.trash` へ（#241 の仕様） | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
-| `delete_entity` | `entities` / Delete Project / Workspace (move folder to trash) | Entry のフォルダ全体をローカルの `.trash` へ | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
+| `delete_task` | `tasks` / Delete Task (move to trash) | 開いている Task 1 件をローカルの `.trash` へ（#241 の仕様） | 実機確認済み（旧実装との比較テストあり） |
+| `delete_entity` | `entities` / Delete Project / Workspace (move folder to trash) | Entry のフォルダ全体をローカルの `.trash` へ | 実機確認済み（旧実装との比較テストあり） |
+| `rename_entity` | `entities` / Rename Project / Workspace | Entry のファイル名とフォルダ名、`title` / `aliases`、名前を参照している全ノートの `project` / `workspace`（途中で失敗したら全て元に戻す） | 実装済み・旧実装との比較テストあり（失敗とロールバックを含む）。**実機確認待ち** |
 
 ## 未移行
 行数は `01-script` の該当ファイル。
@@ -34,7 +35,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ### Idea / Entity 系（`entities` プラグインの候補）
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
 |---|---|---|---|---|
-| `rename_entity` | 376 | `processFrontMatter`, `vault.rename` | 参照の一括更新を伴う | **大きく危険**。Rename の参照更新は後回し |
 
 ### Work / Finance 系（後回し）
 | 旧コマンド | 行 | 書き込み | 移行の見立て |

@@ -3,7 +3,9 @@ import { createProjectNote, createWorkspace, createWorkspaceNote, createWorkspac
 import { createIdea, type Deps } from "./create-idea-flow";
 import { deleteEntity, type Deps as DeleteDeps, type VaultEntry } from "./delete-entity-flow";
 import { selectIdeaContext, type Deps as ContextDeps } from "./idea-context-flow";
+import { confirmRename } from "./confirm";
 import { promptText } from "./prompt";
+import { renameEntity, type Deps as RenameDeps } from "./rename-entity-flow";
 import { choose } from "./suggest";
 import { transitionIdea, type Action, type Deps as TransitionDeps, type VaultFile } from "./transition-flow";
 
@@ -16,11 +18,33 @@ export default class EntitiesPlugin extends Plugin {
     this.addCommand({ id: "create-workspace-project", name: "Create Project in this Workspace", callback: () => { void this.createEntity(createWorkspaceProject); } });
     this.addCommand({ id: "create-workspace-note", name: "Create Workspace Note", callback: () => { void this.createEntity(createWorkspaceNote); } });
     this.addCommand({ id: "create-project-note", name: "Create Project Note", callback: () => { void this.createEntity(createProjectNote); } });
+    this.addCommand({ id: "rename-entity", name: "Rename Project / Workspace", callback: () => { void this.renameEntity(); } });
     this.addCommand({ id: "delete-entity", name: "Delete Project / Workspace (move folder to trash)", callback: () => { void this.deleteEntity(); } });
     this.addCommand({ id: "set-idea-context", name: "Set Idea Workspace / Project", callback: () => { void this.ideaContext(); } });
     this.addCommand({ id: "adopt-idea", name: "Adopt Idea into a Project", callback: () => { void this.transition("adopt"); } });
     this.addCommand({ id: "cancel-idea-adoption", name: "Cancel Idea adoption", callback: () => { void this.transition("revoke"); } });
     this.addCommand({ id: "archive-idea", name: "Archive Idea", callback: () => { void this.transition("archive"); } });
+  }
+
+  private async renameEntity() {
+    const { workspace, metadataCache, fileManager, vault } = this.app;
+    const deps: RenameDeps = {
+      activeFile: () => workspace.getActiveFile() as unknown as VaultEntry | null,
+      frontmatter: file => metadataCache.getFileCache(file as unknown as TFile)?.frontmatter,
+      markdownFiles: () => vault.getMarkdownFiles() as unknown as VaultEntry[],
+      entryAt: path => vault.getAbstractFileByPath(path) as unknown as VaultEntry | null,
+      prompt: (label, defaultValue) => promptText(this.app, label, { submitLabel: "次へ", defaultValue }),
+      confirm: info => confirmRename(this.app, info),
+      // Writes: moves the Entry file and folder (vault.rename, which does not rewrite links in note bodies),
+      // updates the Entry's title / aliases and the relation field of the notes that point to it.
+      // Every step is rolled back if one fails.
+      rename: (entry, newPath) => vault.rename(entry as unknown as TFile, newPath),
+      update: (file, mutate) => fileManager.processFrontMatter(file as unknown as TFile, mutate),
+      makeLink: (target, sourcePath) => fileManager.generateMarkdownLink(target as unknown as TFile, sourcePath),
+      open: async file => { await workspace.getLeaf(false).openFile(file as unknown as TFile); },
+      notify: message => { new Notice(message); }
+    };
+    await renameEntity(deps);
   }
 
   private async deleteEntity() {
