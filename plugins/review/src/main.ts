@@ -1,11 +1,14 @@
 import { Notice, Plugin, type TFile, type TFolder } from "obsidian";
 import { discardProposal, keepProposalAsIdea, promoteToKnowledge, type Deps, type Note } from "./flows";
+import { keepProposalAsNote } from "./note-flow";
 import { choose } from "./suggest";
 
 export default class ReviewPlugin extends Plugin {
   async onload() {
     this.addCommand({ id: "discard-proposal", name: "Discard proposal", callback: () => { void this.run(discardProposal); } });
     this.addCommand({ id: "keep-proposal-as-idea", name: "Keep proposal as Idea", callback: () => { void this.run(keepProposalAsIdea); } });
+    this.addCommand({ id: "keep-proposal-as-workspace-note", name: "Keep proposal as Workspace Note", callback: () => { void this.run(d => keepProposalAsNote(d, "workspace-note")); } });
+    this.addCommand({ id: "keep-proposal-as-project-note", name: "Keep proposal as Project Note", callback: () => { void this.run(d => keepProposalAsNote(d, "project-note")); } });
     this.addCommand({ id: "promote-to-knowledge", name: "Promote note to Knowledge", callback: () => { void this.run(promoteToKnowledge); } });
   }
 

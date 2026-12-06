@@ -79,7 +79,7 @@ export async function discardProposal(deps: Deps): Promise<Record<string, unknow
 
 interface RollbackResult { ok: boolean; errors: string[] }
 
-async function ensureFolder(deps: Deps, path: string): Promise<void> {
+export async function ensureFolder(deps: Deps, path: string): Promise<void> {
   let current = "";
   for (const part of String(path).split("/").filter(Boolean)) {
     current = current ? `${current}/${part}` : part;
@@ -89,7 +89,7 @@ async function ensureFolder(deps: Deps, path: string): Promise<void> {
   }
 }
 
-function uniqueMarkdownPath(deps: Deps, folder: string, basename: string): string {
+export function uniqueMarkdownPath(deps: Deps, folder: string, basename: string): string {
   if (!basename) throw new Error("Idea filenameが空です");
   let suffix = 1;
   while (true) {
@@ -100,13 +100,13 @@ function uniqueMarkdownPath(deps: Deps, folder: string, basename: string): strin
   }
 }
 
-function sanitizeFileName(input: unknown): string {
+export function sanitizeFileName(input: unknown): string {
   const name = String(input ?? "").trim().replace(/[\\/:*?"<>|#^\[\]]/g, "").replace(/\s+/g, " ");
   if (!name || name === "." || name === "..") return "";
   return name;
 }
 
-async function rollbackMove(deps: Deps, a: { sourcePath: string; targetPath: string; originalContent: string }, variant: "idea" | "knowledge"): Promise<RollbackResult> {
+export async function rollbackMove(deps: Deps, a: { sourcePath: string; targetPath: string; originalContent: string }, variant: "idea" | "knowledge"): Promise<RollbackResult> {
   const { sourcePath, targetPath, originalContent } = a;
   const errors: string[] = [];
   const moved = deps.fileAt(targetPath);

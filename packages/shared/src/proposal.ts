@@ -144,3 +144,66 @@ export function planIdeaConversion(args: {
     return { ok: false, error: String((error as Error)?.message ?? error) };
   }
 }
+
+// ---- Keep as Workspace Note / Project Note (new in the plugin; no legacy script) ----
+
+export type NoteKind = "workspace-note" | "project-note";
+
+export function buildNoteContent(args: {
+  kind: NoteKind; workspace: unknown; project?: unknown; sourceSha256: unknown; generationSha256: unknown; body: unknown;
+}): string {
+  const { kind, workspace, project = null, sourceSha256, generationSha256, body } = args;
+  const safeWorkspace = String(workspace ?? "").trim();
+  const safeProject = String(project ?? "").trim();
+  if (!safeWorkspace) throw new Error("Note Workspaceが空です");
+  if (kind === "project-note" && !safeProject) throw new Error("Note Projectが空です");
+  const normalizedBody = String(body ?? "").replace(/\r\n/g, "\n");
+  if (!normalizedBody.trim() || normalizedBody.includes("\r")) throw new Error("Note bodyが不正です");
+
+  return [
+    "---",
+    `type: ${kind}`,
+    ...(kind === "project-note" ? [`project: ${yamlString(safeProject)}`] : []),
+    `workspace: ${yamlString(safeWorkspace)}`,
+    "category:",
+    "lifecycle: active",
+    "aliases: []",
+    "tags: []",
+    "origin: ai-proposal",
+    `ai_proposal_source_sha256: ${requireSha(sourceSha256, "source_sha256")}`,
+    `ai_proposal_generation_sha256: ${requireSha(generationSha256, "generation_sha256")}`,
+    "---",
+    "```meta-bind-embed",
+    `[[${kind}-meta]]`,
+    "```",
+    "",
+    normalizedBody.trimEnd(),
+    ""
+  ].join("\n");
+}
+
+export type NotePlan =
+  | { ok: true; title: string; sourceSha256: string; generationSha256: string; content: string }
+  | { ok: false; error: string };
+
+export function planNoteConversion(args: {
+  kind: NoteKind; sourcePath: string; frontmatter: Record<string, unknown> | null | undefined; content: unknown;
+  workspace: unknown; project?: unknown;
+}): NotePlan {
+  const { kind, sourcePath, frontmatter, content, workspace, project = null } = args;
+  try {
+    if (!isProposalNote(sourcePath, frontmatter)) return { ok: false, error: "04-AI/Proposals直下のknowledge-proposalではありません" };
+    const provenance = parseProvenance(content);
+    const body = stripProposalEnvelope(content);
+    const title = ideaTitleFromPath(sourcePath);
+    return {
+      ok: true, title,
+      sourceSha256: provenance.sourceSha256,
+      generationSha256: provenance.generationSha256,
+      content: buildNoteContent({ kind, workspace, project, sourceSha256: provenance.sourceSha256,
+        generationSha256: provenance.generationSha256, body })
+    };
+  } catch (error) {
+    return { ok: false, error: String((error as Error)?.message ?? error) };
+  }
+}

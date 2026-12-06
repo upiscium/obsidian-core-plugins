@@ -8,7 +8,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
 | `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
 | `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
-| `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea として保持、Knowledge への昇格） |
+| `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea / Workspace Note / Project Note として保持、Knowledge への昇格） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -117,3 +117,10 @@ npm test
 - 制限（旧実装と同じ）: ノートの**本文中**のリンク（`[[Entry]]` など）は書き換えない。frontmatter の関連項目だけが対象。
 - 旧実装にはなかったガード: 確認の画面で、書き換える参照元のパス（先頭 10 件）を表示する。確認している間に、参照元が増えた・減った・値が変わった、フォルダの中身が変わった、別のノートに移った、移動先が作られた場合は、何も変更せずに中止する。
 - `test/rename-entity-parity.test.mjs` が、旧スクリプトと同じ偽の Vault で、名前（12 種）・答え・失敗の注入（各ステップとロールバック自体の失敗まで）の組み合わせについて、結果・Notice・質問・最終的なノートとフォルダの一致を確認する。中止のガードのテストも含む。
+
+## Review（提案を Workspace Note / Project Note にする）
+- コマンド: 「Keep proposal as Workspace Note」「Keep proposal as Project Note」。**新機能**（旧 Core にはない）。`04-AI/Proposals/` の提案ノートを、選んだ Workspace（Project Note では、続けて Project）のフォルダへ移動し、`workspace-note` / `project-note` に変換する。
+- 作られるノート: `type`、関連先のリンク（Project Note は `project` と `workspace`）、`lifecycle: active`、`aliases` / `tags`、出所（`origin: ai-proposal`、`ai_proposal_source_sha256`、`ai_proposal_generation_sha256`）、管理用の埋め込み（`[[workspace-note-meta]]` / `[[project-note-meta]]`）、提案の本文。提案用の埋め込みと出所のコメントは取り除く。ノートの `category` は空（提案の `category` は Knowledge 用なので引き継がない）。
+- 安全性は「Idea として保持」と同じ: 実行前に全体を検証する。同じ提案から作られたノート（Idea を含む）が既にあれば拒否する。確認・選択している間に、提案が編集された・移動された、同じ提案のノートが作られた、Workspace / Project が使えなくなった場合は、何も移動せずに中止する。途中で失敗した場合は、元のパスと内容に戻す。同名のファイルは上書きせず、番号を付ける。
+- 保存先は、Workspace / Project の Entry が正規の場所（`03-Workspace/<名前>/<名前>.md`、`10-Project/<名前>/<名前>.md`）にあるときだけ。
+- `test/note-flow.test.mjs` が、作られるノートの中身、Doctor がそのノートを問題なしと判定すること、拒否・キャンセル・途中の変更・失敗とロールバックを確認する。
