@@ -56,7 +56,7 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 - **Recurring の生成**（`create_recurring_task` / `generate_recurring_tasks`）と **Subscription の自動処理**（`sync_subscriptions`）は、クライアントのプラグインではなく、**ObsidianAutomation（サーバー側）へ移す**。
   - 理由: 自動 Writer は 1 台だけで動かすべき処理で、複数端末のクライアントでは、重複して実行される問題が構造的に残る。
 - Core 側（Startup、`generate_recurring_tasks`、`sync_subscriptions`、`create_recurring_task`、`create_subscription` の入力側）は、Automation 側が動いて確認が取れるまで**そのまま残す**。退役はその後で、端末ごとの Startup の登録の外し方と戻し方を、文書にしてから行う。
-- ObsidianAutomation に、現行 Core の仕様をまとめた設計 Issue を起票する（User 承認済み）。
+- ObsidianAutomation に設計 Issue を起票した: https://github.com/upiscium/ObsidianAutomation/issues/654
 - ユーザーが手で行う「定義の作成」（`create_recurring_task`、`create_subscription`）は、Automation の対象外。プラグイン側に移すかは、Automation の設計が固まってから決める。
 
 ## 次の候補
