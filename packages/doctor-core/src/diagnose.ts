@@ -3,15 +3,15 @@
 // so results can be compared with the legacy validator.
 import {
   type FileLike, type Item, indexByFilePath, inspectReference, looksLikeLink, resolveIndexedReference
-} from "../../../../packages/shared/src/reference";
-import { asDate } from "../../../../packages/shared/src/date";
+} from "../../shared/src/reference";
+import { asDate } from "../../shared/src/date";
 import type { Frontmatter, Issue, Report, Severity, VaultSnapshot } from "./types";
 import { diagnoseDependencies } from "./dependencies";
 import {
   normalizeKnowledgeCategory, normalizeKnowledgeMaturity, normalizeKnowledgeSourceType, normalizeKnowledgeStatus,
   normalizeNoteCategory, normalizeNoteLifecycle
 } from "./meta";
-import { adoptionState, hasAdoptionValue, isActiveIdea, isStringArray, normalizeAdoptionDate, normalizeIdeaStatus } from "../../../../packages/shared/src/idea";
+import { adoptionState, hasAdoptionValue, isActiveIdea, isStringArray, normalizeAdoptionDate, normalizeIdeaStatus } from "../../shared/src/idea";
 
 type Entry = Item<Frontmatter>;
 

@@ -1,5 +1,5 @@
 import { type App, Modal, Notice } from "obsidian";
-import type { Report } from "./core/types";
+import type { Report } from "../../../packages/doctor-core/src/types";
 
 const MAX_ROWS = 300; // keep Mobile responsive; the full list is available via "Copy JSON".
 

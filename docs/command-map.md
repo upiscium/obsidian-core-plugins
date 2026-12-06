@@ -20,6 +20,7 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` | `review` / Discard proposal、Keep proposal as Idea、Promote note to Knowledge | 提案ノートの削除（ゴミ箱）、ノートの移動と内容の書き換え（失敗時は元に戻す）、昇格後の frontmatter の整理 | 実機確認済み（旧実装との比較テストあり。成功・失敗・ロールバックを含む） |
 | `delete_task` | `tasks` / Delete Task (move to trash) | 開いている Task 1 件をローカルの `.trash` へ（#241 の仕様） | 実機確認済み（旧実装との比較テストあり） |
 | `delete_entity` | `entities` / Delete Project / Workspace (move folder to trash) | Entry のフォルダ全体をローカルの `.trash` へ | 実機確認済み（旧実装との比較テストあり） |
+| `system_doctor_safe_fix` | `doctor-fix` / Run safe fixes now、Undo last Doctor fix、起動時の自動修正 | 一意に決められる `workspace` / `project` の 1 項目ずつ（記録と取り消し付き） | 実装済み・旧実装の計画との比較テストあり。**実機確認待ち** |
 | （新機能） | `review` / Keep proposal as Workspace Note、Keep proposal as Project Note | 提案ノートを Workspace / Project のフォルダへ移動して `workspace-note` / `project-note` に変換（失敗時は元に戻す） | 実装済み。**実機確認待ち**（旧 Core にはない機能） |
 | `rename_entity` | `entities` / Rename Project / Workspace | Entry のファイル名とフォルダ名、`title` / `aliases`、名前を参照している全ノートの `project` / `workspace`（途中で失敗したら全て元に戻す） | 実機確認済み（旧実装との比較テストあり。失敗とロールバックを含む） |
 
@@ -48,18 +49,16 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ### その他
 | 旧コマンド | 備考 |
 |---|---|
-| `system_doctor_safe_fix` | Doctor の自動修正。`processFrontMatter` を使う。Doctor は read-only を維持するため、別の段階・別のプラグインで、都度承認つきにする |
 | `open_monthly_note` | ノートを開くだけ（書き込みなし）。Periodic Notes との関係を確認してから |
 | Startup（`create_periodic_note` / `generate-recurring-tasks` / `startup-*`） | **Core 互換のまま**。Desktop と Mobile で内容が違う既知の食い違いを、先に User と整理する |
 
-## 自動 Writer の方針（User 決定 2026-12-01）
-- **Recurring の生成**（`create_recurring_task` / `generate_recurring_tasks`）は **Task 系（`tasks` プラグイン）に統合**する。
-- **Subscription**（`create_subscription` / `sync_subscriptions`）は **Finance 系（Work & Finance プラグイン）に統合**する。
-- 統合は決まったが、**移行の順序は最後**のまま。次の条件を満たしてから着手する。
-  - 単一 Writer の契約を保つ（Subscription は Mobile 1 台のみが書く。Recurring は二重生成しない）。旧経路と新経路が同時に動かないことを、切り替えの手順として定義する。
-  - Startup（Desktop と Mobile の食い違い）を、先に User と整理する。
-  - 自動実行を担う Startup の登録は、端末ごとの設定なので、プラグインのインストールだけでは切り替わらない。切り替えと戻しの手順を、端末ごとに文書化する。
+## 自動 Writer の方針（User 決定 2026-12-06。2026-12-01 の方針を変更）
+- **Recurring の生成**（`create_recurring_task` / `generate_recurring_tasks`）と **Subscription の自動処理**（`sync_subscriptions`）は、クライアントのプラグインではなく、**ObsidianAutomation（サーバー側）へ移す**。
+  - 理由: 自動 Writer は 1 台だけで動かすべき処理で、複数端末のクライアントでは、重複して実行される問題が構造的に残る。
+- Core 側（Startup、`generate_recurring_tasks`、`sync_subscriptions`、`create_recurring_task`、`create_subscription` の入力側）は、Automation 側が動いて確認が取れるまで**そのまま残す**。退役はその後で、端末ごとの Startup の登録の外し方と戻し方を、文書にしてから行う。
+- ObsidianAutomation に、現行 Core の仕様をまとめた設計 Issue を起票する（User 承認済み）。
+- ユーザーが手で行う「定義の作成」（`create_recurring_task`、`create_subscription`）は、Automation の対象外。プラグイン側に移すかは、Automation の設計が固まってから決める。
 
-## 次の候補の推奨
-1. Entities & Ideas の続き: `create_workspace` 系（`create_workspace` / `create_workspace_project` / `create_workspace_note` / `create_project_note`）。
-2. Recurring の生成（上の条件を満たしてから）。
+## 次の候補
+1. **Work / Finance 系**（`add_work`、`manage_workplaces`、`add_expense` / `add_income`、可視化）。User の関心: 表示・集計、データの持ち方の整理、Mobile での使いやすさ。現状調査と改善案の提示から始める。
+2. Doctor Fix の実機確認（起動時の自動修正を含む）。

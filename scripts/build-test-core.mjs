@@ -1,7 +1,7 @@
 // Bundles the framework-free cores for Node tests (no `obsidian` import involved).
 import esbuild from "esbuild";
 const common = { bundle: true, format: "esm", platform: "node", target: "node22", logLevel: "warning" };
-await esbuild.build({ ...common, entryPoints: ["plugins/doctor/src/core/diagnose.ts"], outfile: ".test-build/doctor-core.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/doctor-core/src/diagnose.ts"], outfile: ".test-build/doctor-core.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/reschedule-flow.ts"], outfile: ".test-build/tasks-reschedule.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/schedule.ts"], outfile: ".test-build/shared-schedule.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/preview.ts"], outfile: ".test-build/tasks-preview.mjs" });
@@ -19,3 +19,5 @@ await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/delete-enti
 await esbuild.build({ ...common, entryPoints: ["plugins/entities/src/rename-entity-flow.ts"], outfile: ".test-build/entities-rename.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/entity-rename.ts"], outfile: ".test-build/shared-entity-rename.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/review/src/note-flow.ts"], outfile: ".test-build/review-note-flow.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/doctor-fix/src/fix-flow.ts"], outfile: ".test-build/doctor-fix-flow.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/safe-fix.ts"], outfile: ".test-build/shared-safe-fix.mjs" });

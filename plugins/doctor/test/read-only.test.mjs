@@ -4,8 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-const srcDir = path.join(import.meta.dirname, "..", "src");
-const files = fs.readdirSync(srcDir, { recursive: true }).filter(f => String(f).endsWith(".ts"));
+const srcDirs = [path.join(import.meta.dirname, "..", "src"), path.join(import.meta.dirname, "..", "..", "..", "packages", "doctor-core", "src")];
+const files = srcDirs.flatMap(dir => fs.readdirSync(dir, { recursive: true }).filter(f => String(f).endsWith(".ts")).map(f => path.join(dir, String(f))));
 const FORBIDDEN = [
   /processFrontMatter/, /\.modify\s*\(/, /\.process\s*\(/, /\.create\s*\(/, /\.createFolder\s*\(/, /\.delete\s*\(/,
   /\.trash\s*\(/, /\.rename\s*\(/, /\.append\s*\(/, /\.copy\s*\(/, /adapter\s*\./, /\.write\s*\(/, /\.writeBinary\s*\(/,
@@ -15,7 +15,7 @@ const FORBIDDEN = [
 test("Doctor sources contain no write, network or Node-only APIs", () => {
   assert.ok(files.length > 0);
   for (const file of files) {
-    const text = fs.readFileSync(path.join(srcDir, String(file)), "utf8").replace(/\/\/.*$/gm, "");
+    const text = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "");
     for (const pattern of FORBIDDEN) assert.doesNotMatch(text, pattern, `${file}: ${pattern}`);
   }
 });

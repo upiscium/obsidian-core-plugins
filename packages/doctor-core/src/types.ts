@@ -1,4 +1,4 @@
-import type { FileLike } from "../../../../packages/shared/src/reference";
+import type { FileLike } from "../../shared/src/reference";
 
 export type Severity = "error" | "warning";
 export interface Issue { severity: Severity; path: string; field: string; message: string }

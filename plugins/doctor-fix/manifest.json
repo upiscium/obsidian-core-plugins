@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-doctor-fix",
+  "name": "Upiscium Core Doctor Fix",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Safely repairs relation fields Doctor flags (only when the target is unique), optionally at startup, with an undo log.",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}

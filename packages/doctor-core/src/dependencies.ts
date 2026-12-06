@@ -1,6 +1,6 @@
 // Port of ObsidianCore `validate_task_dependencies.js` (graph helpers live in packages/shared).
-import { asArray, looksLikeLink, normalizeLinkpath as normalizeLinkpathLocal, type FileLike } from "../../../../packages/shared/src/reference";
-import { cycleMembers } from "../../../../packages/shared/src/graph";
+import { asArray, looksLikeLink, normalizeLinkpath as normalizeLinkpathLocal, type FileLike } from "../../shared/src/reference";
+import { cycleMembers } from "../../shared/src/graph";
 import type { Frontmatter, Issue, VaultSnapshot } from "./types";
 
 const issue = (severity: Issue["severity"], path: string, field: string, message: string): Issue =>

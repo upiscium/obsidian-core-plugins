@@ -9,6 +9,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
 | `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
 | `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea / Workspace Note / Project Note として保持、Knowledge への昇格） |
+| `plugins/doctor-fix` | `upiscium-core-doctor-fix` | Doctor が検出した関連項目の「安全な修正」（起動時に自動、元に戻せる） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -124,3 +125,13 @@ npm test
 - 安全性は「Idea として保持」と同じ: 実行前に全体を検証する。同じ提案から作られたノート（Idea を含む）が既にあれば拒否する。確認・選択している間に、提案が編集された・移動された、同じ提案のノートが作られた、Workspace / Project が使えなくなった場合は、何も移動せずに中止する。途中で失敗した場合は、元のパスと内容に戻す。同名のファイルは上書きせず、番号を付ける。
 - 保存先は、Workspace / Project の Entry が正規の場所（`03-Workspace/<名前>/<名前>.md`、`10-Project/<名前>/<名前>.md`）にあるときだけ。
 - `test/note-flow.test.mjs` が、作られるノートの中身、Doctor がそのノートを問題なしと判定すること、拒否・キャンセル・途中の変更・失敗とロールバックを確認する。
+
+## Doctor Fix（安全な自動修正）
+- 別のプラグイン（Doctor 本体は読み取り専用のまま）。旧 `system_doctor_safe_fix` と同じ「安全な修正」を、起動時に自動で（または手動で）適用する。
+- 直す対象は、Doctor が指摘した関連項目（`workspace` / `project`）のうち、**参照先を一意に決められるものだけ**: (1) 一意に解決できる参照を、正規のリンクに直す、(2) 親フォルダに Workspace / Project の Entry が 1 件だけなら、空の関連項目を補う、(3) 参照している Project の所属 Workspace が一意なら、空の `workspace` を補う。曖昧なもの・解決できないものは、直さない。
+- 書き込みは `processFrontMatter` で、修正の対象の 1 項目だけ。適用の直前に、現在の値が計画時の値と同じかを確認し、変わっていれば何も書かない（競合は skip）。
+- 起動時の自動修正: 設定「起動時に安全な修正を自動で適用する」（**初期値はオン**）。Vault の索引が終わるのを待ってから、1 回だけ実行する。候補が 200 件を超える場合は、自動では適用せず、手動の確認を促す。何かを直したときだけ Notice で知らせる。
+- 元に戻す: 直した内容（直す前の値、項目が無かったかどうか）を、プラグインの設定領域に記録する（Vault には書かない。直近 20 回分）。コマンド「Undo last Doctor fix」で、直近の 1 回分を元に戻す。その後で値が変わっていた項目は、触らない。
+- 手動: コマンド「Run safe fixes now (preview and confirm)」。before / after を一覧し、確認してから適用する（旧実装と同じ流れ）。
+- 複数端末: 同じ修正を複数の端末が同時に実行しても、結果は同じになる（2 台目は「すでに変わっている」として skip される）。
+- テスト: `test/safe-fix-parity.test.mjs`（旧実装の計画との一致。ほか、曖昧なものを直さないこと）、`test/fix-flow.test.mjs`（自動・手動・元に戻す・競合・失敗・上限・記録の上限）、`test/write-scope.test.mjs`（書き込みが `processFrontMatter` だけであること）。

@@ -1,6 +1,6 @@
 import { Notice, Plugin } from "obsidian";
-import { diagnose } from "./core/diagnose";
-import type { VaultSnapshot } from "./core/types";
+import { diagnose } from "../../../packages/doctor-core/src/diagnose";
+import type { VaultSnapshot } from "../../../packages/doctor-core/src/types";
 import { DoctorModal } from "./modal";
 
 // Read-only by design: this plugin only reads the metadata cache and opens notes.
