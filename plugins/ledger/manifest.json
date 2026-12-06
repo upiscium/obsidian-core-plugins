@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-ledger",
+  "name": "Upiscium Core Ledger",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Work and household-ledger entry for the ObsidianCore Monthly Note: one form instead of a chain of prompts. Currently: Add Work and Manage Workplaces.",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}

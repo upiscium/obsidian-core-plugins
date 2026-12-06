@@ -21,3 +21,6 @@ await esbuild.build({ ...common, entryPoints: ["packages/shared/src/entity-renam
 await esbuild.build({ ...common, entryPoints: ["plugins/review/src/note-flow.ts"], outfile: ".test-build/review-note-flow.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/doctor-fix/src/fix-flow.ts"], outfile: ".test-build/doctor-fix-flow.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/safe-fix.ts"], outfile: ".test-build/shared-safe-fix.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/work-flow.ts"], outfile: ".test-build/ledger-work.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/work.ts"], outfile: ".test-build/shared-work.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/workplace-registry.ts"], outfile: ".test-build/shared-workplace-registry.mjs" });

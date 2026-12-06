@@ -20,6 +20,7 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` | `review` / Discard proposal、Keep proposal as Idea、Promote note to Knowledge | 提案ノートの削除（ゴミ箱）、ノートの移動と内容の書き換え（失敗時は元に戻す）、昇格後の frontmatter の整理 | 実機確認済み（旧実装との比較テストあり。成功・失敗・ロールバックを含む） |
 | `delete_task` | `tasks` / Delete Task (move to trash) | 開いている Task 1 件をローカルの `.trash` へ（#241 の仕様） | 実機確認済み（旧実装との比較テストあり） |
 | `delete_entity` | `entities` / Delete Project / Workspace (move folder to trash) | Entry のフォルダ全体をローカルの `.trash` へ | 実機確認済み（旧実装との比較テストあり） |
+| `add_work` / `manage_workplaces` | `ledger` / Add Work（1 画面のフォーム）、Manage Workplaces | Monthly Note の勤務の行（`vault.process` で追記）、勤務先の登録簿 | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
 | `system_doctor_safe_fix` | `doctor-fix` / Run safe fixes now、Undo last Doctor fix、起動時の自動修正 | 一意に決められる `workspace` / `project` の 1 項目ずつ（記録と取り消し付き） | 実装済み・旧実装の計画との比較テストあり。**実機確認待ち** |
 | （新機能） | `review` / Keep proposal as Workspace Note、Keep proposal as Project Note | 提案ノートを Workspace / Project のフォルダへ移動して `workspace-note` / `project-note` に変換（失敗時は元に戻す） | 実装済み。**実機確認待ち**（旧 Core にはない機能） |
 | `rename_entity` | `entities` / Rename Project / Workspace | Entry のファイル名とフォルダ名、`title` / `aliases`、名前を参照している全ノートの `project` / `workspace`（途中で失敗したら全て元に戻す） | 実機確認済み（旧実装との比較テストあり。失敗とロールバックを含む） |
@@ -41,8 +42,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ### Work / Finance 系（後回し）
 | 旧コマンド | 行 | 書き込み | 移行の見立て |
 |---|---|---|---|
-| `add_work` | 266 | `vault.process` | 日報へ追記。`96-Global` の登録簿と互換が必要 |
-| `manage_workplaces` | 88 | なし（登録簿の JSON は別経路） | — |
 | `create_subscription` | 171 | `createFolder`, `vault.create` | 登録簿の互換が必要 |
 | `sync_subscriptions` | 293 | `vault.process` | **自動 Writer（Mobile の 1 台に限定）。移行は最後** |
 
