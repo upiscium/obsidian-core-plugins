@@ -1,4 +1,4 @@
-import { type App, Modal, Setting } from "obsidian";
+import { type App, Modal, Platform, Setting } from "obsidian";
 import { keyboardSafe } from "../../../packages/shared/src/ui";
 import { type Deps, type EntryInput, prepare, recordEntry } from "./ledger-flow";
 
@@ -34,16 +34,20 @@ export class EntryModal extends Modal {
   onOpen() {
     const { contentEl } = this;
     const expense = this.opts.kind === "expense";
-    this.releaseKeyboard = keyboardSafe(this.modalEl, contentEl);
+    this.releaseKeyboard = keyboardSafe(this.modalEl, contentEl, { anchorTop: Platform.isMobile, containerEl: this.containerEl });
     contentEl.createEl("h3", { text: expense ? "支出を記録" : "収入を記録" });
     // The line that will be written stays visible above the keyboard while typing.
     this.previewEl = contentEl.createEl("div");
     Object.assign(this.previewEl.style, { position: "sticky", top: "0", zIndex: "1", background: "var(--background-primary)", padding: "0.4em 0", borderBottom: "1px solid var(--background-modifier-border)", marginBottom: "0.6em" });
-    new Setting(contentEl).setName("日付").addText(t => { t.inputEl.type = "date"; t.setValue(this.date).onChange(v => { this.date = v; this.update(); }); });
     new Setting(contentEl).setName(expense ? "金額（円）" : "収入金額（円）").addText(t => {
       t.inputEl.inputMode = "decimal";
       t.setPlaceholder("1200").onChange(v => { this.amount = v; this.update(); });
       window.setTimeout(() => t.inputEl.focus(), 0);
+    });
+    new Setting(contentEl).setName("メモ").addText(t => {
+      t.inputEl.enterKeyHint = "done";
+      t.onChange(v => { this.memo = v; this.update(); });
+      t.inputEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); void this.submit(); } });
     });
     new Setting(contentEl).setName("カテゴリ").addDropdown(d => {
       for (const c of this.opts.categories) d.addOption(c, c);
@@ -55,7 +59,7 @@ export class EntryModal extends Modal {
         d.setValue(this.pay).onChange(v => { this.pay = v; this.update(); });
       });
     }
-    new Setting(contentEl).setName("メモ").addText(t => t.onChange(v => { this.memo = v; this.update(); }));
+    new Setting(contentEl).setName("日付").addText(t => { t.inputEl.type = "date"; t.setValue(this.date).onChange(v => { this.date = v; this.update(); }); });
     new Setting(contentEl)
       .addButton(b => b.setButtonText("キャンセル").onClick(() => this.close()))
       .addButton(b => { this.submitBtn = b; b.setButtonText("記録する").setCta().onClick(() => { void this.submit(); }); });

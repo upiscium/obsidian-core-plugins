@@ -1,4 +1,4 @@
-import { type App, Modal, Notice, Setting } from "obsidian";
+import { type App, Modal, Notice, Platform, Setting } from "obsidian";
 import { MONTHLY_FOLDER, buildWorkRecord, formatWorkDuration, isRealDate, normalizeWorkplaceInput, parseWorkDuration } from "../../../packages/shared/src/work";
 import { normalizeName } from "../../../packages/shared/src/workplace-registry";
 import { keyboardSafe } from "../../../packages/shared/src/ui";
@@ -55,16 +55,12 @@ class AddWorkModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     this.releaseKeyboard();
-    this.releaseKeyboard = keyboardSafe(this.modalEl, contentEl);
+    this.releaseKeyboard = keyboardSafe(this.modalEl, contentEl, { anchorTop: Platform.isMobile, containerEl: this.containerEl });
     contentEl.createEl("h3", { text: "勤務時間を記録" });
     // The line that will be written stays visible above the keyboard while typing.
     this.previewEl = contentEl.createEl("div");
     Object.assign(this.previewEl.style, { position: "sticky", top: "0", zIndex: "1", background: "var(--background-primary)", padding: "0.4em 0", borderBottom: "1px solid var(--background-modifier-border)", marginBottom: "0.6em" });
 
-    new Setting(contentEl).setName("勤務日").addText(t => {
-      t.inputEl.type = "date";
-      t.setValue(this.date).onChange(v => { this.date = v; this.update(); });
-    });
 
     new Setting(contentEl).setName("勤務時間 (H:MM)").setDesc("例: 7:30。下のボタンで足すこともできます。").addText(t => {
       t.inputEl.inputMode = "numeric";
@@ -91,6 +87,10 @@ class AddWorkModal extends Modal {
       }
     }
 
+    new Setting(contentEl).setName("勤務日").addText(t => {
+      t.inputEl.type = "date";
+      t.setValue(this.date).onChange(v => { this.date = v; this.update(); });
+    });
     new Setting(contentEl)
       .addButton(b => b.setButtonText("キャンセル").onClick(() => this.close()))
       .addButton(b => { this.submitBtn = b; b.setButtonText("記録する").setCta().onClick(() => { void this.submit(); }); });
