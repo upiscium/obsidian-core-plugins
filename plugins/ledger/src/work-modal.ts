@@ -1,6 +1,7 @@
 import { type App, Modal, Notice, Setting } from "obsidian";
 import { MONTHLY_FOLDER, buildWorkRecord, formatWorkDuration, isRealDate, normalizeWorkplaceInput, parseWorkDuration } from "../../../packages/shared/src/work";
 import { normalizeName } from "../../../packages/shared/src/workplace-registry";
+import { keyboardSafe } from "../../../packages/shared/src/ui";
 import { type Deps, type WorkplaceChoice, recordWork, workplaceOptions } from "./work-flow";
 
 const NEW = "__new__";
@@ -27,6 +28,7 @@ class AddWorkModal extends Modal {
   private previewEl!: HTMLElement;
   private submitBtn: { setDisabled(disabled: boolean): unknown } | null = null;
   private busy = false;
+  private releaseKeyboard: () => void = () => {};
 
   private hint: string;
 
@@ -52,7 +54,12 @@ class AddWorkModal extends Modal {
   private render() {
     const { contentEl } = this;
     contentEl.empty();
+    this.releaseKeyboard();
+    this.releaseKeyboard = keyboardSafe(this.modalEl, contentEl);
     contentEl.createEl("h3", { text: "勤務時間を記録" });
+    // The line that will be written stays visible above the keyboard while typing.
+    this.previewEl = contentEl.createEl("div");
+    Object.assign(this.previewEl.style, { position: "sticky", top: "0", zIndex: "1", background: "var(--background-primary)", padding: "0.4em 0", borderBottom: "1px solid var(--background-modifier-border)", marginBottom: "0.6em" });
 
     new Setting(contentEl).setName("勤務日").addText(t => {
       t.inputEl.type = "date";
@@ -84,8 +91,6 @@ class AddWorkModal extends Modal {
       }
     }
 
-    this.previewEl = contentEl.createEl("div");
-    this.previewEl.style.margin = "0.8em 0";
     new Setting(contentEl)
       .addButton(b => b.setButtonText("キャンセル").onClick(() => this.close()))
       .addButton(b => { this.submitBtn = b; b.setButtonText("記録する").setCta().onClick(() => { void this.submit(); }); });
@@ -140,5 +145,5 @@ class AddWorkModal extends Modal {
     if (result.status === "recorded") { await this.onRecorded(result.workplace); this.close(); } else this.update();
   }
 
-  onClose() { this.contentEl.empty(); }
+  onClose() { this.releaseKeyboard(); this.contentEl.empty(); }
 }

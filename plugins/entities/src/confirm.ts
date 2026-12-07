@@ -1,4 +1,5 @@
 import { type App, Modal, Setting } from "obsidian";
+import { keyboardSafe } from "../../../packages/shared/src/ui";
 
 const SHOWN = 10;
 
@@ -7,7 +8,9 @@ export function confirmRename(app: App, info: { prompt: string; labels: string[]
   return new Promise(resolve => {
     let done = false;
     const modal = new (class extends Modal {
+      private release: () => void = () => {};
       onOpen() {
+        this.release = keyboardSafe(this.modalEl, this.contentEl);
         this.contentEl.createEl("h3", { text: info.prompt });
         this.contentEl.createEl("p", { text: info.labels[0] });
         if (info.relationPaths.length > 0) {
@@ -21,7 +24,7 @@ export function confirmRename(app: App, info: { prompt: string; labels: string[]
           .addButton(b => b.setButtonText(info.labels[1] ?? "キャンセル").onClick(() => choose("cancel")))
           .addButton(b => b.setButtonText("Renameする").setWarning().onClick(() => choose("rename")));
       }
-      onClose() { this.contentEl.empty(); if (!done) { done = true; resolve(null); } }
+      onClose() { this.release(); this.contentEl.empty(); if (!done) { done = true; resolve(null); } }
     })(app);
     const choose = (value: "rename" | "cancel") => { if (done) return; done = true; resolve(value); modal.close(); };
     modal.open();

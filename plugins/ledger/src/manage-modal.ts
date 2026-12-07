@@ -1,4 +1,5 @@
 import { type App, Modal, Notice, Setting } from "obsidian";
+import { keyboardSafe } from "../../../packages/shared/src/ui";
 import { type RegistryVault, normalizeName, readRegistry, registerWorkplace, setDefaultWorkplace } from "../../../packages/shared/src/workplace-registry";
 
 const STORAGE_HINT = "勤務先設定の読込・保存に失敗しました。96-Global/01-workplace/workplaces.jsonを確認してください。";
@@ -6,9 +7,10 @@ const STORAGE_HINT = "勤務先設定の読込・保存に失敗しました。9
 /** Register Workplaces and choose / clear the default (96-Global/01-workplace/workplaces.json). */
 export class ManageWorkplacesModal extends Modal {
   private newName = "";
+  private releaseKeyboard: () => void = () => {};
   constructor(app: App, private vault: RegistryVault) { super(app); }
 
-  onOpen() { void this.render(); }
+  onOpen() { this.releaseKeyboard = keyboardSafe(this.modalEl, this.contentEl); void this.render(); }
 
   private async render() {
     const { contentEl } = this;
@@ -48,5 +50,5 @@ export class ManageWorkplacesModal extends Modal {
     await this.render();
   }
 
-  onClose() { this.contentEl.empty(); }
+  onClose() { this.releaseKeyboard(); this.contentEl.empty(); }
 }

@@ -1,4 +1,5 @@
 import { type App, Modal, Notice } from "obsidian";
+import { keyboardSafe } from "../../../packages/shared/src/ui";
 import type { Report } from "../../../packages/doctor-core/src/types";
 
 const MAX_ROWS = 300; // keep Mobile responsive; the full list is available via "Copy JSON".
@@ -6,7 +7,10 @@ const MAX_ROWS = 300; // keep Mobile responsive; the full list is available via 
 export class DoctorModal extends Modal {
   constructor(app: App, private report: Report) { super(app); }
 
+  private releaseKeyboard: () => void = () => {};
+
   onOpen() {
+    this.releaseKeyboard = keyboardSafe(this.modalEl, this.contentEl);
     const { contentEl } = this;
     const { summary, issues } = this.report;
     contentEl.createEl("h3", { text: "Doctor (read-only)" });
@@ -46,5 +50,5 @@ export class DoctorModal extends Modal {
     }
   }
 
-  onClose() { this.contentEl.empty(); }
+  onClose() { this.releaseKeyboard(); this.contentEl.empty(); }
 }

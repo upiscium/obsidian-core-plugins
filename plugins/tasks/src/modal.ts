@@ -1,4 +1,5 @@
 import { type App, Modal, Setting } from "obsidian";
+import { keyboardSafe } from "../../../packages/shared/src/ui";
 import { previewReschedule } from "./preview";
 import type { Choice } from "./reschedule-flow";
 
@@ -15,6 +16,7 @@ export function askReschedule(app: App, initial: { start: unknown; due: unknown 
 class RescheduleModal extends Modal {
   private choice: Choice;
   private done = false;
+  private releaseKeyboard: () => void = () => {};
   private dueEl!: HTMLElement;
   private startEl!: HTMLElement;
   private errorEl!: HTMLElement;
@@ -29,7 +31,7 @@ class RescheduleModal extends Modal {
     };
   }
 
-  onOpen() { this.render(); }
+  onOpen() { this.releaseKeyboard = keyboardSafe(this.modalEl, this.contentEl); this.render(); }
 
   private render() {
     const { contentEl } = this;
@@ -78,6 +80,7 @@ class RescheduleModal extends Modal {
   }
 
   onClose() {
+    this.releaseKeyboard();
     this.contentEl.empty();
     if (!this.done) this.finish(null);
   }
