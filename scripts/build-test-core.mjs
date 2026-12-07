@@ -30,3 +30,4 @@ await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ui.ts"], out
 await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/summary-view.ts"], outfile: ".test-build/ledger-summary.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ledger-aggregate.ts"], outfile: ".test-build/shared-ledger-aggregate.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ledger-settings.ts"], outfile: ".test-build/shared-ledger-settings.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/views.ts"], outfile: ".test-build/ledger-views.mjs" });

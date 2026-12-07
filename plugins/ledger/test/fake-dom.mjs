@@ -27,3 +27,8 @@ export class El {
       nav: this.find("household-nav")[0]?.children.map(c => c.text || c.children.map(x => x.text).join("|")) };
   }
 }
+
+/** Exact structure of an element tree (tag, class, text, style / title attributes, children). */
+export function dump(el) {
+  return { tag: el.tag, cls: el.cls, text: el.text, attr: { ...el.attr }, children: el.children.map(dump) };
+}

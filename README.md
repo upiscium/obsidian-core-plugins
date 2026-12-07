@@ -167,3 +167,9 @@ npm test
 - 旧 Dataview 版との比較: `test/summary-parity.test.mjs` が、旧 `budget_visualiser.js`（偽の Dataview 上で実行）と、このプラグインの描画を、8 か月分・記録のある月とない月・数字の書き方の違い（`3,400円`、`¥ 1 500`、小数）で比べ、カード（収入・出費・収支・前月繰越・月末残高・全期間残高）とカテゴリ別内訳が一致することを確認する。
 - **旧版からの意図した違い（1 点）**: 予算の警告。旧版は「予算 − 余裕」を超えたら「🚨 予算超過」とし、「予算」を超えたら「⚠️ 予算上限警告」とするつもりの順序が逆で、**「⚠️ 予算上限警告」が一度も表示されなかった**。このプラグインは、予算を超えたら「🚨 予算超過」、予算までの余裕以内に近づいたら「⚠️ 予算上限警告」と表示する。
 - 旧 Core の埋め込み（`budget-visualiser` など）は、そのまま残してある。置き換えるかどうかは、実機で見比べてから、別に決める。
+
+## Ledger（日別の出費・Dashboard）
+- コードブロック: ````ledger-daily````（その日の出費の内訳。`date: YYYY-MM-DD`、なければノートの `target_date`、ノート名の日付、今日の順）、````ledger-per-day````（月の日別の出費の棒グラフ。`month: YYYY-MM`、なければ `target_month`、ノート名の月、今月）、````ledger-dashboard````（今月の収入・支出・収支・月末残高の 4 枚のカード。Dashboard 用）。月次サマリー（`ledger-summary`）も、同じ順序で月を決める。
+- 旧 Dataview 版（`daily_budget.js`、`per_day_budget.js`、`dashboard_finance_summary.js`）と、**要素の木（クラス・文字・スタイル・title）が完全に一致**するように作ってある。`test/views-parity.test.mjs` が、旧スクリプトを偽の Dataview 上で動かして、日付・月ごとに木を丸ごと比べる（記録のある日・ない日、Monthly Note のない月、不正な金額、コードブロック内の行を含む）。
+- Dashboard の初期残高は、旧版の `0` の直接書きではなく、設定（`96-Global/02-ledger/settings.json`）の値を使う。
+- 旧 Core の埋め込み（`daily-budget`、`per-day-budget`、`finance-summary` など）は、そのまま残してある。

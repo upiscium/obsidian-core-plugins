@@ -121,3 +121,47 @@ export function shiftMonth(month: string, diff: number): string {
   const index = y * 12 + (m - 1) + diff;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`.replace(/^(\d+)-/, (_, year) => `${String(year).padStart(4, "0")}-`);
 }
+
+/** Same as the Dataview helpers' `normalizeDate`: dates are compared as the text `YYYY-MM-DD`. */
+export const normalizeDate = (value: unknown): string | null => value ? String(value) : null;
+
+export interface DayData { targetDate: string; pageExists: boolean; total: number; rows: Row[] }
+
+/** One day's expenses by category (port of `getDailyExpenseData` in daily_budget.js). */
+export function dayExpenses(items: LedgerItem[] | null, targetDate: string): DayData {
+  const result: DayData = { targetDate, pageExists: items !== null, total: 0, rows: [] };
+  if (items === null) return result;
+  const totals: Record<string, number> = Object.create(null);
+  for (const { fields } of items) {
+    if (normalizeDate(fields.date) !== targetDate) continue;
+    const expense = normalizeAmount(fields.expense);
+    if (expense === null || expense <= 0) continue;
+    result.total += expense;
+    addCategoryTotal(totals, fields.cat, expense);
+  }
+  result.rows = toRows(totals, result.total);
+  return result;
+}
+
+export interface PerDay { date: string; total: number; totals: Record<string, number>; rows: Row[] }
+export interface PerDayData { targetMonth: string; pageExists: boolean; days: PerDay[]; maxDailyTotal: number; monthTotal: number }
+
+/** Expenses of each day of a month (port of `getPerDayExpenseData` in per_day_budget.js). */
+export function perDayExpenses(items: LedgerItem[] | null, targetMonth: string): PerDayData {
+  const result: PerDayData = { targetMonth, pageExists: items !== null, days: [], maxDailyTotal: 0, monthTotal: 0 };
+  if (items === null) return result;
+  const dayMap: Record<string, PerDay> = Object.create(null);
+  for (const { fields } of items) {
+    const date = normalizeDate(fields.date);
+    if (!date || !date.startsWith(targetMonth)) continue;
+    const expense = normalizeAmount(fields.expense);
+    if (expense === null || expense <= 0) continue;
+    if (!dayMap[date]) dayMap[date] = { date, total: 0, totals: Object.create(null), rows: [] };
+    dayMap[date].total += expense;
+    result.monthTotal += expense;
+    addCategoryTotal(dayMap[date].totals, fields.cat, expense);
+  }
+  result.days = Object.values(dayMap).map(day => { day.rows = toRows(day.totals, day.total); return day; }).sort((a, b) => a.date.localeCompare(b.date));
+  result.maxDailyTotal = result.days.reduce((max, day) => Math.max(max, day.total), 0);
+  return result;
+}

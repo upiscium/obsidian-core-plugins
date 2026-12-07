@@ -70,7 +70,7 @@ function card(parent: ElLike, label: string, value: number, cls: string, sub = "
   if (sub) el.createEl("div", { cls: "household-summary-sub", text: sub });
 }
 
-function breakdown(parent: ElLike, title: string, rows: Row[], total: number, empty: string, kindClass: string): void {
+export function breakdown(parent: ElLike, title: string, rows: Row[], total: number, empty: string, kindClass: string): void {
   const section = parent.createEl("div", { cls: `household-stacked-section ${kindClass}` });
   section.createEl("h4", { text: title });
   if (!rows || rows.length === 0 || total <= 0) {

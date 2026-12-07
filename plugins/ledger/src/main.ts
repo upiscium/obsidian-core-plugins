@@ -5,6 +5,7 @@ import { makeMonthLoader } from "./months";
 import { type LedgerData, LedgerSettingsTab, defaultData, loadLedgerSettings, normalizeData } from "./settings";
 import { SummaryModal } from "./summary-modal";
 import { type ElLike, type SummaryDeps, renderSummary } from "./summary-view";
+import { type ViewDeps, renderDaily, renderDashboard, renderPerDay } from "./views";
 import type { Deps } from "./work-flow";
 import { openAddWork } from "./work-modal";
 import type { LedgerSettings } from "../../../packages/shared/src/ledger-settings";
@@ -12,9 +13,12 @@ import type { RegistryVault } from "../../../packages/shared/src/workplace-regis
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const MONTH = /^\d{4}-\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default class LedgerPlugin extends Plugin {
   data: LedgerData = defaultData();
+  private loader?: ReturnType<typeof makeMonthLoader>;
 
   async onload() {
     this.data = normalizeData((await this.loadData()) as Partial<LedgerData> | null);
@@ -22,26 +26,43 @@ export default class LedgerPlugin extends Plugin {
     this.addCommand({ id: "add-expense", name: "Add Expense", callback: () => { void this.addEntry("expense"); } });
     this.addCommand({ id: "add-income", name: "Add Income", callback: () => { void this.addEntry("income"); } });
     this.addCommand({ id: "manage-workplaces", name: "Manage Workplaces", callback: () => { new ManageWorkplacesModal(this.app, this.app.vault as never).open(); } });
-    this.addCommand({ id: "open-summary", name: "Open monthly summary", callback: () => { new SummaryModal(this.app, this.summaryDeps(), this.monthOf(null)).open(); } });
+    this.addCommand({ id: "open-summary", name: "Open monthly summary", callback: () => { new SummaryModal(this.app, this.summaryDeps(), localToday().slice(0, 7)).open(); } });
     this.addSettingTab(new LedgerSettingsTab(this.app, this as never));
 
-    // ```ledger-summary``` (optionally `month: YYYY-MM`) shows the monthly summary inside a note.
+    // Code blocks. The month / date comes from the block (`month: YYYY-MM`, `date: YYYY-MM-DD`), else from the
+    // note's `target_month` / `target_date`, else from the note's name, else today.
     this.registerMarkdownCodeBlockProcessor("ledger-summary", (source, el, ctx) => {
-      const requested = /^\s*month:\s*(\d{4}-\d{2})\s*$/m.exec(source)?.[1] ?? null;
-      const fromPath = /^(\d{4}-\d{2})$/.exec(ctx.sourcePath.split("/").pop()?.replace(/\.md$/, "") ?? "")?.[1] ?? null;
       const root = el.createEl("div", { cls: "household-dashboard-lite" });
-      void renderSummary(root as unknown as ElLike, this.summaryDeps(), requested ?? fromPath ?? this.monthOf(null));
+      void renderSummary(root as unknown as ElLike, this.summaryDeps(), this.target(source, ctx.sourcePath).month);
+    });
+    this.registerMarkdownCodeBlockProcessor("ledger-daily", (source, el, ctx) => {
+      void renderDaily(el as unknown as ElLike, this.viewDeps(), this.target(source, ctx.sourcePath).date);
+    });
+    this.registerMarkdownCodeBlockProcessor("ledger-per-day", (source, el, ctx) => {
+      void renderPerDay(el as unknown as ElLike, this.viewDeps(), this.target(source, ctx.sourcePath).month);
+    });
+    this.registerMarkdownCodeBlockProcessor("ledger-dashboard", (_source, el) => {
+      void renderDashboard(el as unknown as ElLike, this.viewDeps(), localToday().slice(0, 7));
     });
   }
 
   async saveAll() { await this.saveData(this.data); }
 
-  private monthOf(date: string | null): string { return (date ?? localToday()).slice(0, 7); }
+  private target(source: string, sourcePath: string): { month: string; date: string } {
+    const fm = this.app.metadataCache.getCache(sourcePath)?.frontmatter ?? {};
+    const name = sourcePath.split("/").pop()?.replace(/\.md$/, "") ?? "";
+    const arg = (key: string, pattern: string) => new RegExp(`^\\s*${key}:\\s*(${pattern})\\s*$`, "m").exec(source)?.[1] ?? null;
+    const pick = (value: unknown, re: RegExp) => re.test(String(value ?? "")) ? String(value) : null;
+    return {
+      month: arg("month", "\\d{4}-\\d{2}") ?? pick(fm.target_month, MONTH) ?? pick(name, MONTH) ?? localToday().slice(0, 7),
+      date: arg("date", "\\d{4}-\\d{2}-\\d{2}") ?? pick(fm.target_date, DATE) ?? pick(name, DATE) ?? localToday()
+    };
+  }
 
   // A Daily Note named YYYY-MM-DD that is open selects that day (as the legacy commands did).
   private defaultDate(): string {
     const active = this.app.workspace.getActiveFile()?.basename ?? "";
-    return /^\d{4}-\d{2}-\d{2}$/.test(active) ? active : localToday();
+    return DATE.test(active) ? active : localToday();
   }
 
   private async loadSettings(): Promise<LedgerSettings> {
@@ -50,10 +71,16 @@ export default class LedgerPlugin extends Plugin {
     return loaded.settings;
   }
 
+  private months() { return this.loader ??= makeMonthLoader(this.app.vault); }
+
+  private viewDeps(): ViewDeps {
+    const months = this.months();
+    return { monthItems: month => months.monthItems(month), loadMonths: months.entries, settings: () => this.loadSettings() };
+  }
+
   private summaryDeps(): SummaryDeps {
-    const loadMonths = makeMonthLoader(this.app.vault);
     return {
-      loadMonths, settings: () => this.loadSettings(), today: localToday,
+      loadMonths: this.months().entries, settings: () => this.loadSettings(), today: localToday,
       openMonthlyNote: async month => {
         const file = this.app.vault.getFileByPath(`01-MonthlyNote/${month.slice(0, 4)}/${month}.md`);
         if (!file) { new Notice(`Monthly Noteが見つかりません: 01-MonthlyNote/${month.slice(0, 4)}/${month}.md`); return; }
