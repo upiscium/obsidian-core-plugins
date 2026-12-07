@@ -6,7 +6,8 @@ import { type Deps, type WorkplaceChoice, recordWork, workplaceOptions } from ".
 const NEW = "__new__";
 
 /** One form for a work session: date, duration (with shortcuts), Workplace. */
-export async function openAddWork(app: App, deps: Deps, defaultDate: string): Promise<void> {
+export async function openAddWork(app: App, deps: Deps, defaultDate: string, lastWorkplace: string | null,
+  onRecorded: (workplace: string) => void | Promise<void>): Promise<void> {
   let options;
   try {
     options = await workplaceOptions(deps.vault);
@@ -14,7 +15,7 @@ export async function openAddWork(app: App, deps: Deps, defaultDate: string): Pr
     new Notice("勤務先設定の読込・保存に失敗しました。96-Global/01-workplace/workplaces.jsonを確認してください。");
     return;
   }
-  new AddWorkModal(app, deps, defaultDate, options).open();
+  new AddWorkModal(app, deps, defaultDate, options, lastWorkplace, onRecorded).open();
 }
 
 class AddWorkModal extends Modal {
@@ -27,11 +28,23 @@ class AddWorkModal extends Modal {
   private submitBtn: { setDisabled(disabled: boolean): unknown } | null = null;
   private busy = false;
 
+  private hint: string;
+
   constructor(app: App, private deps: Deps, private defaultDate: string,
-    private options: { ordered: string[]; default_workplace: string | null; workplaces: string[] }) {
+    private options: { ordered: string[]; default_workplace: string | null; workplaces: string[] },
+    lastWorkplace: string | null, private onRecorded: (workplace: string) => void | Promise<void>) {
     super(app);
     this.date = defaultDate;
-    this.selection = options.ordered[0] ?? NEW; // the default Workplace is listed first
+    // Preselect: the default Workplace, else the one used last time, else the first in the list.
+    if (options.default_workplace && options.ordered.includes(options.default_workplace)) {
+      this.selection = options.default_workplace; this.hint = "デフォルトの勤務先を選んでいます。";
+    } else if (lastWorkplace && options.ordered.includes(lastWorkplace)) {
+      this.selection = lastWorkplace; this.hint = "デフォルトが未設定のため、前回の勤務先を選んでいます（「Manage Workplaces」でデフォルトを設定できます）。";
+    } else if (options.ordered.length > 0) {
+      this.selection = options.ordered[0]; this.hint = "デフォルトが未設定のため、一覧の先頭を選んでいます（「Manage Workplaces」でデフォルトを設定できます）。";
+    } else {
+      this.selection = NEW; this.hint = "勤務先がまだ登録されていません。下で登録してください（最初の 1 件はデフォルトになります）。";
+    }
   }
 
   onOpen() { this.render(); }
@@ -63,6 +76,7 @@ class AddWorkModal extends Modal {
       d.addOption(NEW, "＋ 新しい勤務先を登録");
       d.setValue(this.selection).onChange(v => { this.selection = v; this.render(); });
     });
+    contentEl.createEl("div", { text: this.hint }).style.opacity = "0.7";
     if (this.selection === NEW) {
       new Setting(contentEl).setName("新しい勤務先名").addText(t => t.setValue(this.newName).onChange(v => { this.newName = v; this.update(); }));
       if (this.options.workplaces.length > 0) {
@@ -123,7 +137,7 @@ class AddWorkModal extends Modal {
     this.busy = true; this.update();
     const result = await recordWork(this.deps, { date: this.date, duration: this.duration, workplace: this.choice(), defaultDate: this.defaultDate });
     this.busy = false;
-    if (result.status === "recorded") this.close(); else this.update();
+    if (result.status === "recorded") { await this.onRecorded(result.workplace); this.close(); } else this.update();
   }
 
   onClose() { this.contentEl.empty(); }

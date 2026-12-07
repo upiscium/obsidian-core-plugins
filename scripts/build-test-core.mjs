@@ -24,3 +24,5 @@ await esbuild.build({ ...common, entryPoints: ["packages/shared/src/safe-fix.ts"
 await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/work-flow.ts"], outfile: ".test-build/ledger-work.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/work.ts"], outfile: ".test-build/shared-work.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/workplace-registry.ts"], outfile: ".test-build/shared-workplace-registry.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/ledger-flow.ts"], outfile: ".test-build/ledger-entry.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ledger.ts"], outfile: ".test-build/shared-ledger.mjs" });

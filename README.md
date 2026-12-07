@@ -9,7 +9,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
 | `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
 | `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea / Workspace Note / Project Note として保持、Knowledge への昇格） |
-| `plugins/ledger` | `upiscium-core-ledger` | 勤務・家計簿の入力（いまは勤務時間の記録と勤務先の設定。支出・収入は準備中） |
+| `plugins/ledger` | `upiscium-core-ledger` | 勤務時間・支出・収入の入力（1 画面のフォーム）と勤務先の設定 |
 | `plugins/doctor-fix` | `upiscium-core-doctor-fix` | Doctor が検出した関連項目の「安全な修正」（起動時に自動、元に戻せる） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
@@ -138,9 +138,20 @@ npm test
 - テスト: `test/safe-fix-parity.test.mjs`（旧実装の計画との一致。ほか、曖昧なものを直さないこと）、`test/fix-flow.test.mjs`（自動・手動・元に戻す・競合・失敗・上限・記録の上限）、`test/write-scope.test.mjs`（書き込みが `processFrontMatter` だけであること）。
 
 ## Ledger（勤務時間の記録）
-- コマンド: 「Add Work」「Manage Workplaces」。旧 `add_work` / `manage_workplaces`（QuickAdd / Templater。5 回の質問）を、**1 つのフォーム**にした。
+- コマンド: 「Add Work」「Add Expense」「Add Income」「Manage Workplaces」。旧 `add_work` / `manage_workplaces`（QuickAdd / Templater。5 回の質問）を、**1 つのフォーム**にした。
 - フォーム: 勤務日（日付ピッカー。開いているノートが `YYYY-MM-DD` ならその日、なければ今日）、勤務時間（`H:MM`。+15分 / +30分 / +1時間 / +4時間のボタン付き）、勤務先（登録済みの一覧。★ がデフォルトで、最初から選ばれている。「＋ 新しい勤務先を登録」で、その場で登録）。入力に問題があれば理由を表示し、「記録する」を押せなくする。記録する行と記録先のノートを、押す前に表示する。
 - 書き込みは旧実装と**同じ行**（`- [date:: YYYY-MM-DD] [workplace:: 名前] [work_min:: 分]`）を、Monthly Note（`01-MonthlyNote/<年>/<年-月>.md`）の「# 今月の勤務」の末尾（見出しがなければ末尾に見出しごと）へ `vault.process` で追記する。Monthly Note がなければ記録しない。新しい勤務先を登録したときだけ、`96-Global/01-workplace/workplaces.json` に書く。それ以外には書かない（`test/write-scope.test.mjs`）。
 - 勤務先の登録簿は、旧 `workplace_registry.js` の移植。壊れた登録簿は上書きしない。
 - 旧実装との違い: 書き込みに失敗したときは、例外で終わらず、Notice で知らせる。
 - テスト: `test/work-parity.test.mjs` が、(1) 勤務時間・行の組み立て・追記位置、(2) 登録簿の読み書き（壊れた登録簿、フォルダの競合、同時に作られた場合を含む 800 通り以上）、(3) 全体の流れ（Monthly Note の形、登録簿の状態、日付、時間、勤務先の選び方の 1,500 通り以上）を、旧実装と同じ入力で比べる。
+
+## Ledger（支出・収入の入力）
+- コマンド: 「Add Expense」「Add Income」。旧 QuickAdd の `add-expense` / `add-income`（`add_expense.js` / `add_income.js` で 5 回の質問をしてから、QuickAdd の Capture が書き込む）を、**1 つのフォーム**にした。日付（日付ピッカー）、金額（数字のキーボード）、カテゴリ、決済手段（支出のみ）、メモ。カテゴリと決済手段は、**前回使ったものが最初から選ばれる**。記録する行と記録先を、押す前に表示する。
+- 書き込む行は、QuickAdd の Capture の設定（`test/legacy/quickadd-capture-formats.json`）と**同じ**:
+  - 支出: `- [date:: 日付] [cat:: カテゴリ] [pay:: 決済手段] [expense:: 金額] [memo:: メモ]`（「# 今月の支出」の見出しの下の末尾）
+  - 収入: `- [date:: 日付] [cat:: カテゴリ] [income:: 金額] [memo:: メモ]`（「# 今月の収入」の見出しの下の末尾）
+  - 記録先は `01-MonthlyNote/<年>/<年-月>.md`。Monthly Note がなければ、記録しない（QuickAdd の設定と同じ）。
+- 検証は旧 `add_expense.js` / `add_income.js` と同じ（日付の形式と実在、金額は `,`・空白・`円`・`¥` を無視した正の数）。`test/entry-parity.test.mjs` が、旧スクリプトを同じ入力で動かして得た値を、QuickAdd の format に当てはめた行と、このプラグインの行を比べる（日付・金額・メモの組み合わせ 800 通り以上）。
+- 違い: (1) メモの中の `[` `]` と改行は、行を壊す（Dataview の項目が崩れる）ので、全角の `［］` と空白に置き換える。(2) 見出しがノートにない場合は、旧 QuickAdd 設定（見つからなければ作らない）と違い、末尾に見出しごと足す（Add Work と同じ）。(3) カテゴリと決済手段の一覧は、設定画面で編集できる（初期値は旧スクリプトと同じ。ノートに書く行の形式は変わらない）。保存先は、このプラグイン自身のデータで、Vault には書かない。
+- 挿入位置は、勤務時間の記録と同じ規則（見出しの下の、次の見出しまでの末尾。末尾の空行の前）。QuickAdd 自体は動かせないため、実際の挿入位置は、テスト用のノートで確認する。
+- 勤務先の初期選択: デフォルト → 前回使った勤務先 → 一覧の先頭の順。どれを選んだかをフォームに表示する。

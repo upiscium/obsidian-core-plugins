@@ -20,6 +20,7 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `discard_proposal` / `keep_proposal_as_idea` / `promote_to_knowledge` | `review` / Discard proposal、Keep proposal as Idea、Promote note to Knowledge | 提案ノートの削除（ゴミ箱）、ノートの移動と内容の書き換え（失敗時は元に戻す）、昇格後の frontmatter の整理 | 実機確認済み（旧実装との比較テストあり。成功・失敗・ロールバックを含む） |
 | `delete_task` | `tasks` / Delete Task (move to trash) | 開いている Task 1 件をローカルの `.trash` へ（#241 の仕様） | 実機確認済み（旧実装との比較テストあり） |
 | `delete_entity` | `entities` / Delete Project / Workspace (move folder to trash) | Entry のフォルダ全体をローカルの `.trash` へ | 実機確認済み（旧実装との比較テストあり） |
+| `add_expense` / `add_income`（QuickAdd の Macro + Capture） | `ledger` / Add Expense、Add Income（1 画面のフォーム） | Monthly Note の「# 今月の支出」「# 今月の収入」の末尾に 1 行（`vault.process`） | 実装済み・QuickAdd の format と旧スクリプトとの比較テストあり。**実機確認待ち** |
 | `add_work` / `manage_workplaces` | `ledger` / Add Work（1 画面のフォーム）、Manage Workplaces | Monthly Note の勤務の行（`vault.process` で追記）、勤務先の登録簿 | 実装済み・旧実装との比較テストあり。**実機確認待ち** |
 | `system_doctor_safe_fix` | `doctor-fix` / Run safe fixes now、Undo last Doctor fix、起動時の自動修正 | 一意に決められる `workspace` / `project` の 1 項目ずつ（記録と取り消し付き） | 実装済み・旧実装の計画との比較テストあり。**実機確認待ち** |
 | （新機能） | `review` / Keep proposal as Workspace Note、Keep proposal as Project Note | 提案ノートを Workspace / Project のフォルダへ移動して `workspace-note` / `project-note` に変換（失敗時は元に戻す） | 実装済み。**実機確認待ち**（旧 Core にはない機能） |
@@ -59,5 +60,5 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 - ユーザーが手で行う「定義の作成」（`create_recurring_task`、`create_subscription`）は、Automation の対象外。プラグイン側に移すかは、Automation の設計が固まってから決める。
 
 ## 次の候補
-1. **Work / Finance 系**（`add_work`、`manage_workplaces`、`add_expense` / `add_income`、可視化）。User の関心: 表示・集計、データの持ち方の整理、Mobile での使いやすさ。現状調査と改善案の提示から始める。
+1. **Work / Finance 系の続き**: 入力は完了（`ledger`: Add Work / Add Expense / Add Income）。次は、設定の外出し（予算・初期残高。カテゴリと決済手段は設定画面に出した）、表示・集計（Dataview の可視化のプラグイン化）、Doctor への家計簿の行の検査の追加。
 2. Doctor Fix の実機確認（起動時の自動修正を含む）。

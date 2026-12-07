@@ -1,0 +1,13 @@
+{
+  "_comment": "Only the Capture formats of the user's QuickAdd choices add-expense / add-income (copied from their QuickAdd data.json, 2026-12-07). No other settings are stored here.",
+  "add-expense": {
+    "captureTo": "{{VALUE:targetPath}}",
+    "format": "- [date:: {{VALUE:expenseDate}}] [cat:: {{VALUE:expenseCat}}] [pay:: {{VALUE:expensePay}}] [expense:: {{VALUE:expenseAmount}}] [memo:: {{VALUE:expenseMemo}}]\n",
+    "insertAfter": { "after": "# 今月の支出", "insertAtEnd": true, "considerSubsections": false, "createIfNotFound": false, "blankLineAfterMatchMode": "auto" }
+  },
+  "add-income": {
+    "captureTo": "{{VALUE:targetPath}}",
+    "format": "- [date:: {{VALUE:incomeDate}}] [cat:: {{VALUE:incomeCat}}] [income:: {{VALUE:incomeAmount}}] [memo:: {{VALUE:incomeMemo}}]\n",
+    "insertAfter": { "after": "# 今月の収入", "insertAtEnd": true, "considerSubsections": false, "createIfNotFound": false, "blankLineAfterMatchMode": "auto" }
+  }
+}
