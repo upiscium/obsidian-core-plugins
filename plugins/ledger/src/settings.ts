@@ -1,53 +1,76 @@
-import { type App, Plugin, PluginSettingTab, Setting } from "obsidian";
-import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, DEFAULT_PAYMENTS, inlineValue } from "../../../packages/shared/src/ledger";
+import { type App, Notice, Plugin, PluginSettingTab, Setting } from "obsidian";
+import {
+  type LedgerSettings, SETTINGS_PATH, defaultSettings, readSettings, saveSettings, sanitizeSettings
+} from "../../../packages/shared/src/ledger-settings";
+import type { RegistryVault } from "../../../packages/shared/src/workplace-registry";
 
+/** Per-device data: what was used last (to preselect it). The ledger settings themselves live in the Vault. */
 export interface LedgerData {
-  lists: { expenseCategories: string[]; payments: string[]; incomeCategories: string[] };
   last: { workplace: string | null; expenseCategory: string | null; payment: string | null; incomeCategory: string | null };
+  /** Lists from earlier versions (device-local). Only used as the starting point until the Vault file exists. */
+  lists?: { expenseCategories?: string[]; payments?: string[]; incomeCategories?: string[] };
 }
 
-export const defaultData = (): LedgerData => ({
-  lists: { expenseCategories: [...DEFAULT_EXPENSE_CATEGORIES], payments: [...DEFAULT_PAYMENTS], incomeCategories: [...DEFAULT_INCOME_CATEGORIES] },
-  last: { workplace: null, expenseCategory: null, payment: null, incomeCategory: null }
-});
-
-const cleanList = (value: unknown, fallback: string[]): string[] => {
-  const list = Array.isArray(value) ? value.map(item => inlineValue(item)).filter(Boolean) : [];
-  return list.length > 0 ? [...new Set(list)] : [...fallback];
-};
+export const defaultData = (): LedgerData => ({ last: { workplace: null, expenseCategory: null, payment: null, incomeCategory: null } });
 
 export function normalizeData(raw: Partial<LedgerData> | null | undefined): LedgerData {
-  const base = defaultData();
-  return {
-    lists: {
-      expenseCategories: cleanList(raw?.lists?.expenseCategories, base.lists.expenseCategories),
-      payments: cleanList(raw?.lists?.payments, base.lists.payments),
-      incomeCategories: cleanList(raw?.lists?.incomeCategories, base.lists.incomeCategories)
-    },
-    last: { ...base.last, ...raw?.last }
-  };
+  return { last: { ...defaultData().last, ...raw?.last }, lists: raw?.lists };
 }
 
-interface Host extends Plugin { data: LedgerData; saveAll(): Promise<void> }
+interface Host extends Plugin { data: LedgerData }
 
-/** Categories and payment methods used by the entry forms (kept in the plugin's own data, not in the Vault). */
-export class LedgerSettings extends PluginSettingTab {
+/** Reads the Vault settings; absent file -> defaults (seeded from the lists an earlier version kept on this device). */
+export async function loadLedgerSettings(vault: RegistryVault, data: LedgerData): Promise<{ settings: LedgerSettings; exists: boolean; error: string | null }> {
+  try {
+    const { settings, exists } = await readSettings(vault);
+    if (exists) return { settings, exists, error: null };
+    const l = data.lists;
+    return { settings: l ? sanitizeSettings({ expense_categories: l.expenseCategories, payment_methods: l.payments, income_categories: l.incomeCategories }) : settings, exists, error: null };
+  } catch (error) {
+    return { settings: defaultSettings(), exists: true, error: String((error as Error)?.message ?? error) };
+  }
+}
+
+/** Edits `96-Global/02-ledger/settings.json` (shared by every device that syncs the Vault). */
+export class LedgerSettingsTab extends PluginSettingTab {
   constructor(app: App, private host: Host) { super(app, host); }
 
-  display() {
+  display() { void this.render(); }
+
+  private async render() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("p", { text: "入力フォームの選択肢です。1 行に 1 つ。空にすると初期値に戻ります。ノートに書き込まれる行の形式は変わりません。" });
-    const field = (name: string, key: keyof LedgerData["lists"], fallback: string[]) =>
-      new Setting(containerEl).setName(name).addTextArea(t => {
-        t.inputEl.rows = 8;
-        t.setValue(this.host.data.lists[key].join("\n")).onChange(async value => {
-          this.host.data.lists[key] = cleanList(value.split("\n"), fallback);
-          await this.host.saveAll();
-        });
-      });
-    field("支出のカテゴリ", "expenseCategories", DEFAULT_EXPENSE_CATEGORIES);
-    field("決済手段", "payments", DEFAULT_PAYMENTS);
-    field("収入のカテゴリ", "incomeCategories", DEFAULT_INCOME_CATEGORIES);
+    const vault = this.app.vault as unknown as RegistryVault;
+    const loaded = await loadLedgerSettings(vault, this.host.data);
+    containerEl.createEl("p", { text: `家計簿の設定は、Vault の ${SETTINGS_PATH} に保存されます（同期される全ての端末で共通）。ノートに書き込まれる行の形式は変わりません。` });
+    if (loaded.error) {
+      containerEl.createEl("p", { text: `${loaded.error} ファイルを確認してください。壊れたファイルは、上書きしません。` }).style.color = "var(--text-error)";
+      return;
+    }
+    if (!loaded.exists) containerEl.createEl("p", { text: "設定ファイルはまだありません。「保存」で作成します（いまの値は初期値です）。" }).style.opacity = "0.7";
+
+    const draft: Record<string, unknown> = { ...loaded.settings };
+    const list = (name: string, key: keyof LedgerSettings) => new Setting(containerEl).setName(name).setDesc("1 行に 1 つ")
+      .addTextArea(t => { t.inputEl.rows = 7; t.setValue((loaded.settings[key] as string[]).join("\n")).onChange(v => { draft[key] = v.split("\n"); }); });
+    const num = (name: string, desc: string, key: keyof LedgerSettings) => new Setting(containerEl).setName(name).setDesc(desc)
+      .addText(t => { t.inputEl.inputMode = "numeric"; t.setValue(String(loaded.settings[key])).onChange(v => { draft[key] = v; }); });
+
+    num("月の予算（円）", "今月の支出がこれを超えると「予算超過」、この金額に近づくと「予算上限警告」を表示します。", "monthly_budget");
+    num("警告の余裕（円）", "予算からこの金額以内に近づいたら警告します。", "danger_margin");
+    num("初期残高（円）", "最初の Monthly Note より前の残高。", "initial_balance");
+    list("支出のカテゴリ", "expense_categories");
+    list("決済手段", "payment_methods");
+    list("収入のカテゴリ", "income_categories");
+
+    new Setting(containerEl).addButton(b => b.setButtonText("保存").setCta().onClick(async () => {
+      const next = sanitizeSettings(draft, loaded.settings);
+      try {
+        await saveSettings(vault, next);
+        new Notice("家計簿の設定を保存しました。");
+        await this.render();
+      } catch {
+        new Notice("家計簿の設定を保存できませんでした。" + SETTINGS_PATH + " を確認してください。");
+      }
+    }));
   }
 }

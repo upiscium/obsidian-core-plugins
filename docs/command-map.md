@@ -60,5 +60,5 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 - ユーザーが手で行う「定義の作成」（`create_recurring_task`、`create_subscription`）は、Automation の対象外。プラグイン側に移すかは、Automation の設計が固まってから決める。
 
 ## 次の候補
-1. **Work / Finance 系の続き**: 入力は完了（`ledger`: Add Work / Add Expense / Add Income）。次は、設定の外出し（予算・初期残高。カテゴリと決済手段は設定画面に出した）、表示・集計（Dataview の可視化のプラグイン化）、Doctor への家計簿の行の検査の追加。
+1. **Work / Finance 系の続き**: 入力（`ledger`: Add Work / Add Expense / Add Income）、設定の Vault への移動（`96-Global/02-ledger/settings.json`）、月次サマリー（`ledger-summary`）は実装済み（実機確認待ち）。残り: 日ごとの予算（`per_day_budget`、`daily_budget`）、カテゴリ別の詳細（`categorized_*`）、Dashboard の概要、Doctor への家計簿の行の検査、Core の埋め込みの置き換え（実機で見比べてから）。
 2. Doctor Fix の実機確認（起動時の自動修正を含む）。

@@ -1,5 +1,5 @@
 // The ledger plugin may only append to the Monthly Note (vault.process) and maintain the Workplace
-// registry file; it must never modify, delete, rename or trash anything else.
+// registry and the ledger settings file (both via process / create / createFolder); it must never modify, delete, rename or trash anything else.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +7,7 @@ import test from "node:test";
 
 const src = path.join(import.meta.dirname, "..", "src");
 const shared = path.join(import.meta.dirname, "..", "..", "..", "packages", "shared", "src");
-const files = [...fs.readdirSync(src).map(f => path.join(src, f)), path.join(shared, "work.ts"), path.join(shared, "workplace-registry.ts")];
+const files = [...fs.readdirSync(src).map(f => path.join(src, f)), ...["work.ts", "workplace-registry.ts", "ledger.ts", "ledger-aggregate.ts", "ledger-settings.ts", "ui.ts"].map(f => path.join(shared, f))];
 const FORBIDDEN = [/\.modify\s*\(/, /\.delete\s*\(/, /\.trash\s*\(/, /trashFile/, /\.rename\s*\(/, /renameFile/, /processFrontMatter/, /adapter\s*\./,
   /\.write\s*\(/, /requestUrl|fetch\s*\(/, /require\s*\(/, /from\s+["'](?:fs|path|child_process|electron)/];
 

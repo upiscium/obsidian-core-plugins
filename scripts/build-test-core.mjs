@@ -27,3 +27,6 @@ await esbuild.build({ ...common, entryPoints: ["packages/shared/src/workplace-re
 await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/ledger-flow.ts"], outfile: ".test-build/ledger-entry.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ledger.ts"], outfile: ".test-build/shared-ledger.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ui.ts"], outfile: ".test-build/shared-ui.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/summary-view.ts"], outfile: ".test-build/ledger-summary.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ledger-aggregate.ts"], outfile: ".test-build/shared-ledger-aggregate.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ledger-settings.ts"], outfile: ".test-build/shared-ledger-settings.mjs" });
