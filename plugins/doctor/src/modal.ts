@@ -15,7 +15,7 @@ export class DoctorModal extends Modal {
     const { summary, issues } = this.report;
     contentEl.createEl("h3", { text: "Doctor (read-only)" });
     contentEl.createEl("p", {
-      text: `error ${summary.errors} / warning ${summary.warnings} / entity ${summary.entities} / note ${summary.notes} / task ${summary.tasks} / idea ${summary.ideas} / cycle ${summary.cycleTasks}`
+      text: `error ${summary.errors} / warning ${summary.warnings} / entity ${summary.entities} / note ${summary.notes} / task ${summary.tasks} / idea ${summary.ideas} / cycle ${summary.cycleTasks}${summary.ledgerLines !== undefined ? ` / ledger ${summary.ledgerLines}` : ""}`
     });
 
     const copy = contentEl.createEl("button", { text: "Copy JSON" });

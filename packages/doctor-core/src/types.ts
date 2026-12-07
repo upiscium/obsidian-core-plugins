@@ -21,5 +21,7 @@ export interface Summary {
   tasks: number;
   ideas: number;
   cycleTasks: number;
+  /** Ledger / work lines checked in the Monthly Notes (only when the ledger check ran). */
+  ledgerLines?: number;
 }
 export interface Report { summary: Summary; issues: Issue[] }
