@@ -34,3 +34,5 @@ await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/views.ts"], o
 await esbuild.build({ ...common, entryPoints: ["packages/doctor-core/src/ledger-diagnose.ts"], outfile: ".test-build/doctor-ledger.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/categories-view.ts"], outfile: ".test-build/ledger-categories.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/ledger-fix.ts"], outfile: ".test-build/shared-ledger-fix.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/work-views.ts"], outfile: ".test-build/ledger-work-views.mjs" });
+await esbuild.build({ ...common, entryPoints: ["packages/shared/src/work-time.ts"], outfile: ".test-build/shared-work-time.mjs" });

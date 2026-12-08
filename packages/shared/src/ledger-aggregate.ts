@@ -175,7 +175,7 @@ const dvTruthy = (value: string | undefined): boolean => {
   return true;
 };
 /** Dataview parses `YYYY-MM-DD…` as a date and the views print it as `yyyy-MM-dd`. */
-const dvDate = (value: string): string => /^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(value) ? value.slice(0, 10) : value;
+export const dvDate = (value: string): string => /^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(value) ? value.slice(0, 10) : value;
 
 export interface DetailItem { date: string; amount: number; cat: string; memo: string }
 

@@ -188,3 +188,7 @@ npm test
 - 1 つのノートの修正は、1 回の書き込み（`vault.process`）で行い、**行の内容が計画のときと同じときだけ**書き換える（編集されていれば skip）。2 回目は何も見つからない（べき等）。直す前の行の全文が記録され、「Undo last Doctor fix」で元に戻せる（その後で変えた行には、触らない）。改行コード（CRLF）は保つ。
 - 直せないもの（重複した `subscription_key`、カテゴリのない行、金額が数字でない行など）は、Doctor が指摘するだけで、自動では直さない。
 - テスト: `test/ledger-fix.test.mjs`（直す条件、行の完全一致、直したあとの集計と Doctor の指摘）、`test/ledger-flow.test.mjs`（起動時・手動・競合・失敗・元に戻す・設定）、`test/write-scope.test.mjs`（書き込みが `processFrontMatter` と、計画した行の書き換え 1 か所だけであること）。
+
+## Ledger（勤務の表示）
+- コードブロック: ````ledger-work-daily````（その日の勤務時間。複数の記録は合算）、````ledger-work-monthly````（月の、日付 × 勤務先ごとの表）、````ledger-work-summary````（勤務日数と合計の勤務時間。Monthly Note の中、または `month:` を指定したときは、勤務先別の表も出す。Dashboard では「今月の」の 2 行だけ）。日付・月は、家計簿の表示と同じ順序（ブロックの引数 → `target_date` / `target_month` → ノート名 → 今日・今月）で決める。
+- 旧 Dataview 版（`daily_work.js`、`monthly_work.js`、`work_summary.js`）と、**要素の木が完全に一致**する（`test/work-views-parity.test.mjs`: 1 日に複数の勤務先、勤務先なし（「未指定」）、時刻つきの日付、小数・0・負・文字の勤務時間、コードブロック内の行、他の月の行、Monthly Note のない月、Dashboard での「今月の」表示）。集計は、旧 `work_time_utils.js` の移植。

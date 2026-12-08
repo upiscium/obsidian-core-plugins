@@ -7,6 +7,7 @@ import { SummaryModal } from "./summary-modal";
 import { type ElLike, type SummaryDeps, renderSummary } from "./summary-view";
 import { renderExpenseDetail, renderIncomeDetail, type Node } from "./categories-view";
 import { listItems } from "../../../packages/shared/src/ledger-aggregate";
+import { renderWorkDaily, renderWorkMonthly, renderWorkSummary, type WorkNode } from "./work-views";
 import { type ViewDeps, renderDaily, renderDashboard, renderPerDay } from "./views";
 import type { Deps } from "./work-flow";
 import { openAddWork } from "./work-modal";
@@ -53,6 +54,19 @@ export default class LedgerPlugin extends Plugin {
     };
     this.registerMarkdownCodeBlockProcessor("ledger-categories", detail("expense"));
     this.registerMarkdownCodeBlockProcessor("ledger-income-categories", detail("income"));
+    // Work views. `ledger-work-summary` shows the per-Workplace table when the note itself is a Monthly Note (or `month:` is given).
+    this.registerMarkdownCodeBlockProcessor("ledger-work-daily", (source, el, ctx) => {
+      void renderWorkDaily(el as unknown as WorkNode, this.viewDeps(), this.target(source, ctx.sourcePath).date);
+    });
+    this.registerMarkdownCodeBlockProcessor("ledger-work-monthly", (source, el, ctx) => {
+      void renderWorkMonthly(el as unknown as WorkNode, this.viewDeps(), this.target(source, ctx.sourcePath).month);
+    });
+    this.registerMarkdownCodeBlockProcessor("ledger-work-summary", (source, el, ctx) => {
+      const name = ctx.sourcePath.split("/").pop()?.replace(/\.md$/, "") ?? "";
+      const requested = /^\s*month:\s*(\d{4}-\d{2})\s*$/m.exec(source)?.[1] ?? null;
+      const monthly = requested !== null || MONTH.test(name);
+      void renderWorkSummary(el as unknown as WorkNode, this.viewDeps(), requested ?? (MONTH.test(name) ? name : localToday().slice(0, 7)), monthly);
+    });
     this.registerMarkdownCodeBlockProcessor("ledger-dashboard", (_source, el) => {
       void renderDashboard(el as unknown as ElLike, this.viewDeps(), localToday().slice(0, 7));
     });

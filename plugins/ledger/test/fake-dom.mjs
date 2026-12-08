@@ -4,6 +4,8 @@ export class El {
     this.tag = tag; this.cls = opts.cls ?? ""; this.text = opts.text ?? ""; this.attr = opts.attr ?? {};
     this.children = []; this.onclick = null;
     this.value = opts.value; this.listeners = {};
+    const self = this;
+    this.classList = { add(c) { self.cls = [self.cls, c].filter(Boolean).join(" "); } };
   }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   fire(type) { for (const fn of this.listeners[type] ?? []) fn(); }
