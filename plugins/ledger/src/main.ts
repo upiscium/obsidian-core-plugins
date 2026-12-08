@@ -5,6 +5,8 @@ import { makeMonthLoader } from "./months";
 import { type LedgerData, LedgerSettingsTab, defaultData, loadLedgerSettings, normalizeData } from "./settings";
 import { SummaryModal } from "./summary-modal";
 import { type ElLike, type SummaryDeps, renderSummary } from "./summary-view";
+import { renderExpenseDetail, renderIncomeDetail, type Node } from "./categories-view";
+import { listItems } from "../../../packages/shared/src/ledger-aggregate";
 import { type ViewDeps, renderDaily, renderDashboard, renderPerDay } from "./views";
 import type { Deps } from "./work-flow";
 import { openAddWork } from "./work-modal";
@@ -41,6 +43,16 @@ export default class LedgerPlugin extends Plugin {
     this.registerMarkdownCodeBlockProcessor("ledger-per-day", (source, el, ctx) => {
       void renderPerDay(el as unknown as ElLike, this.viewDeps(), this.target(source, ctx.sourcePath).month);
     });
+    // Category detail. `month: YYYY-MM` reads that Monthly Note; without it the note containing the block is read (as the Dataview view did).
+    const detail = (kind: "expense" | "income") => (source: string, el: HTMLElement, ctx: { sourcePath: string }) => {
+      void (async () => {
+        const month = new RegExp("^\\s*month:\\s*(\\d{4}-\\d{2})\\s*$", "m").exec(source)?.[1] ?? null;
+        const items = month ? (await this.months().monthItems(month)) ?? [] : await this.noteItems(ctx.sourcePath);
+        (kind === "expense" ? renderExpenseDetail : renderIncomeDetail)(el as unknown as Node, items);
+      })();
+    };
+    this.registerMarkdownCodeBlockProcessor("ledger-categories", detail("expense"));
+    this.registerMarkdownCodeBlockProcessor("ledger-income-categories", detail("income"));
     this.registerMarkdownCodeBlockProcessor("ledger-dashboard", (_source, el) => {
       void renderDashboard(el as unknown as ElLike, this.viewDeps(), localToday().slice(0, 7));
     });
@@ -69,6 +81,11 @@ export default class LedgerPlugin extends Plugin {
     const loaded = await loadLedgerSettings(this.app.vault as unknown as RegistryVault, this.data);
     if (loaded.error) new Notice(`${loaded.error} 初期値を使います。`);
     return loaded.settings;
+  }
+
+  private async noteItems(path: string) {
+    const file = this.app.vault.getFileByPath(path);
+    return file ? listItems(await this.app.vault.cachedRead(file)) : [];
   }
 
   private months() { return this.loader ??= makeMonthLoader(this.app.vault); }

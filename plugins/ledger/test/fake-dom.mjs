@@ -3,7 +3,11 @@ export class El {
   constructor(tag, opts = {}) {
     this.tag = tag; this.cls = opts.cls ?? ""; this.text = opts.text ?? ""; this.attr = opts.attr ?? {};
     this.children = []; this.onclick = null;
+    this.value = opts.value; this.listeners = {};
   }
+  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  fire(type) { for (const fn of this.listeners[type] ?? []) fn(); }
+  set innerHTML(_v) { this.children = []; this.text = ""; }
   createEl(tag, opts = {}) { const el = new El(tag, opts); this.children.push(el); return el; }
   empty() { this.children = []; this.text = ""; }
   setText(t) { this.text = t; }
@@ -30,5 +34,5 @@ export class El {
 
 /** Exact structure of an element tree (tag, class, text, style / title attributes, children). */
 export function dump(el) {
-  return { tag: el.tag, cls: el.cls, text: el.text, attr: { ...el.attr }, children: el.children.map(dump) };
+  return { tag: el.tag, cls: el.cls, text: el.text, value: el.value, attr: { ...el.attr }, children: el.children.map(dump) };
 }

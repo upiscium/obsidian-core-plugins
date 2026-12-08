@@ -165,3 +165,40 @@ export function perDayExpenses(items: LedgerItem[] | null, targetMonth: string):
   result.maxDailyTotal = result.days.reduce((max, day) => Math.max(max, day.total), 0);
   return result;
 }
+
+// ---- Category detail tables (ports of categorized_expense_visualiser.js / categorized_income_visualiser.js) ----
+
+/** Dataview turns the text `0` / `0.0` into the number 0, which is falsy; `item.expense &&` in the views then skips it. */
+const dvTruthy = (value: string | undefined): boolean => {
+  if (value === undefined || value === "") return false;
+  if (/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(value)) return Number(value) !== 0;
+  return true;
+};
+/** Dataview parses `YYYY-MM-DD…` as a date and the views print it as `yyyy-MM-dd`. */
+const dvDate = (value: string): string => /^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(value) ? value.slice(0, 10) : value;
+
+export interface DetailItem { date: string; amount: number; cat: string; memo: string }
+
+/** Lines with a date, a category and a (non-zero) amount of `kind`, as the category detail views read them. */
+export function detailItems(items: LedgerItem[], kind: "expense" | "income"): DetailItem[] {
+  const out: DetailItem[] = [];
+  for (const { fields } of items) {
+    if (!dvTruthy(fields.date) || !dvTruthy(fields[kind]) || !dvTruthy(fields.cat)) continue;
+    const amount = Number(fields[kind]);
+    if (Number.isNaN(amount)) continue;
+    out.push({ date: dvDate(fields.date), amount, cat: String(fields.cat), memo: fields.memo ? String(fields.memo) : "" });
+  }
+  return out;
+}
+
+export interface Group { cat: string; total: number; count: number }
+export function groupByCategory(items: DetailItem[]): Group[] {
+  const acc: Record<string, Group> = {};
+  for (const item of items) {
+    if (!acc[item.cat]) acc[item.cat] = { cat: item.cat, total: 0, count: 0 };
+    acc[item.cat].total += item.amount;
+    acc[item.cat].count += 1;
+  }
+  return Object.values(acc).sort((a, b) => b.total - a.total);
+}
+export const yenText = (value: number) => `${value.toLocaleString()} 円`;
