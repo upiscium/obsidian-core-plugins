@@ -109,3 +109,125 @@ export function proposalTable(pages: Page[], config: ProposalConfig): ViewModel 
   return { kind: "table", headers: ["提案（開いて振り分け）", "分類", "日付"],
     rows: rows.map(p => [fileLink(p), (p.category ?? "▫️") as string, Number.isFinite(p.file.ctime) ? localMonthDay(p.file.ctime) : "▫️"]) };
 }
+
+// ---------------------------------------------------------------- Projects / Workspaces / Notes
+
+import {
+  formatDate, isNoteActive, isNoteArchived, isProjectArchivedStatus, isProjectAttentionStatus, isProjectHiddenStatus, isProjectListStatus,
+  isWorkspaceActiveLifecycle, isWorkspaceVisibleLifecycle, noteCategoryLabel, normalizePriority, normalizeProjectStatus, priorityLabel,
+  projectStatusLabel, projectStatusOrder, workspaceLifecycleLabel, workspaceLifecycleOrder
+} from "../../../packages/shared/src/entity";
+import { normalizeLinkpath } from "../../../packages/shared/src/reference";
+import type { StatusCount } from "../../../packages/shared/src/views-model";
+
+/** A frontmatter value shown as a cell: a `[[wiki link]]` becomes a link (Dataview does the same), anything else its text. */
+function valueCell(value: unknown): Cell {
+  if (value === null || value === undefined || value === "") return "-";
+  if (typeof value === "string") {
+    const m = /^\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/.exec(value.trim());
+    if (m) { const path = normalizeLinkpath(m[1]); return linkCell(path, m[2] || path.split("/").pop() || path); }
+  }
+  return String(value);
+}
+
+const workspacePathOf = (w: Page | string) => typeof w === "string" ? w : w?.file?.path ?? null;
+const projectMatchesWorkspace = (project: Page, workspace: Page | string) => { const t = workspacePathOf(workspace); return Boolean(t && matchesReference(project?.workspace, t)); };
+const projectHasActiveWorkspace = (project: Page, workspaces: Page[]) => {
+  const w = workspaces.find(c => projectMatchesWorkspace(project, c));
+  return Boolean(w && isWorkspaceActiveLifecycle(w.lifecycle));
+};
+const byRecent = byMtimeDesc;
+
+export interface ProjectListConfig { mode: "active" | "archived"; emptyMessage: string }
+/** The Projects of a Workspace Entry (`current` = that Entry's page). Port of project_table.js. */
+export function projectTable(pages: Page[], current: Page, config: ProjectListConfig): ViewModel {
+  let rows = pages.filter(p => p.file.path.startsWith("10-Project/") && p.type === "project")
+    .filter(p => projectMatchesWorkspace(p, current.file.path)).filter(p => !isProjectHiddenStatus(p.status));
+  if (!isWorkspaceActiveLifecycle(current.lifecycle)) rows = [];
+  else if (config.mode === "active") rows = rows.filter(p => isProjectListStatus(p.status));
+  else if (config.mode === "archived") rows = rows.filter(p => isProjectArchivedStatus(p.status));
+  rows = [...rows].sort(byRecent);
+  if (rows.length === 0) return { kind: "paragraph", text: config.emptyMessage };
+  if (config.mode === "archived") return { kind: "table", headers: ["Project", "最終更新日"], rows: rows.map(p => [fileLink(p), formatDate(p.file.mday)]) };
+  return { kind: "table", headers: ["Project", "ステータス", "優先度", "最終更新日"],
+    rows: rows.map(p => [fileLink(p), projectStatusLabel(p.status), priorityLabel(p.priority), formatDate(p.file.mday)]) };
+}
+
+const COUNT_STATUSES = ["running", "planning", "stopped", "stable"];
+export function workspaceTable(pages: Page[], emptyMessage = "Workspaceはまだありません。"): ViewModel {
+  const workspaces = pages.filter(p => p.file.path.startsWith("03-Workspace/") && p.type === "workspace").filter(w => isWorkspaceVisibleLifecycle(w.lifecycle));
+  const projects = pages.filter(p => p.file.path.startsWith("10-Project/") && p.type === "project");
+  const rows = workspaces.map(w => {
+    const counts: Record<string, number> = { planning: 0, running: 0, stopped: 0, stable: 0 };
+    for (const p of projects) {
+      if (!projectMatchesWorkspace(p, w)) continue;
+      const status = normalizeProjectStatus(p.status);
+      if (status && Object.prototype.hasOwnProperty.call(counts, status)) counts[status] += 1;
+    }
+    return { w, counts };
+  }).sort((a, b) => (workspaceLifecycleOrder(a.w.lifecycle) - workspaceLifecycleOrder(b.w.lifecycle)) || byRecent(a.w, b.w));
+  if (rows.length === 0) return { kind: "paragraph", text: emptyMessage };
+  return { kind: "table", headers: ["Workspace", "ライフサイクル", "Project数", "最終更新日"],
+    rows: rows.map(({ w, counts }) => [fileLink(w), workspaceLifecycleLabel(w.lifecycle),
+      { counts: COUNT_STATUSES.map((status): StatusCount => ({ status, label: projectStatusLabel(status), count: Number(counts[status] ?? 0) })) }, formatDate(w.file.mday)]) };
+}
+
+export function projectHubTable(pages: Page[], config: ProjectListConfig): ViewModel {
+  if (!["active", "archived"].includes(config.mode)) throw new Error(`Unknown Project HUB mode: ${config.mode}`);
+  const workspaces = pages.filter(p => p.file.path.startsWith("03-Workspace/") && p.type === "workspace");
+  let projects = pages.filter(p => p.file.path.startsWith("10-Project/") && p.type === "project").filter(p => !isProjectHiddenStatus(p.status));
+  if (config.mode === "active") {
+    projects = projects.filter(p => isProjectListStatus(p.status) && projectHasActiveWorkspace(p, workspaces))
+      .sort((a, b) => (projectStatusOrder(a.status) - projectStatusOrder(b.status)) || byRecent(a, b));
+  } else {
+    projects = projects.filter(p => isProjectArchivedStatus(p.status)).sort(byRecent);
+  }
+  if (projects.length === 0) return { kind: "paragraph", text: config.emptyMessage };
+  if (config.mode === "archived") return { kind: "table", headers: ["Project", "Workspace", "最終更新日"], rows: projects.map(p => [fileLink(p), valueCell(p.workspace), formatDate(p.file.mday)]) };
+  return { kind: "table", headers: ["Project", "Workspace", "Status", "Priority", "最終更新日"],
+    rows: projects.map(p => [fileLink(p), valueCell(p.workspace), projectStatusLabel(p.status), priorityLabel(p.priority), formatDate(p.file.mday)]) };
+}
+
+export function highPriorityProjects(pages: Page[], emptyMessage = "High Priority Projectはありません。"): ViewModel {
+  const workspaces = pages.filter(p => p.file.path.startsWith("03-Workspace/") && p.type === "workspace");
+  const projects = pages.filter(p => p.file.path.startsWith("10-Project/") && p.type === "project")
+    .filter(p => normalizePriority(p.priority) === "high").filter(p => isProjectAttentionStatus(p.status)).filter(p => projectHasActiveWorkspace(p, workspaces))
+    .sort((a, b) => (projectStatusOrder(a.status) - projectStatusOrder(b.status)) || byRecent(a, b));
+  if (projects.length === 0) return { kind: "paragraph", text: emptyMessage };
+  return { kind: "table", headers: ["Project", "Workspace", "Status", "最終更新日"], rows: projects.map(p => [fileLink(p), valueCell(p.workspace), projectStatusLabel(p.status), formatDate(p.file.mday)]) };
+}
+
+export interface NoteConfig { source: string; type: "project-note" | "workspace-note"; mode: "active" | "archived"; excludeCurrentFile: boolean; emptyMessage: string }
+/** Notes of a Project / Workspace (default: the folder of the current note, without the note itself). Port of note_table.js. */
+export function noteTable(pages: Page[], current: Page, config: NoteConfig): ViewModel {
+  if (!["project-note", "workspace-note"].includes(config.type)) throw new Error(`note_table requires type: project-note | workspace-note (got: ${String(config.type)})`);
+  if (!["active", "archived"].includes(config.mode)) throw new Error(`note_table requires mode: active | archived (got: ${String(config.mode)})`);
+  let rows = pages.filter(p => inFolder(p, config.source)).filter(p => p.type === config.type);
+  if (config.excludeCurrentFile) rows = rows.filter(p => p.file.name !== current.file.name);
+  rows = rows.filter(p => config.mode === "active" ? isNoteActive(p.lifecycle) : isNoteArchived(p.lifecycle)).sort(byMtimeDesc);
+  if (rows.length === 0) return { kind: "paragraph", text: config.emptyMessage };
+  return { kind: "table", headers: ["ノート名", "カテゴリ", "最終更新日"], rows: rows.map(p => [fileLink(p), noteCategoryLabel(p.category), formatDate(p.file.mday)]) };
+}
+
+/** Workspaces that had notes changed in the last month (port of the `updated-workspace-table` Dataview query). */
+export function updatedWorkspaces(pages: Page[], today: number): ViewModel {
+  const cutoffDate = new Date(today); cutoffDate.setMonth(cutoffDate.getMonth() - 1);
+  const cutoff = cutoffDate.getTime();
+  const groups = new Map<string, { path: string; label: string; latest: number; count: number }>();
+  for (const page of pages) {
+    const raw = page.workspace;
+    if (!raw || page.file.mtime < cutoff || page.file.path.includes("98-System") || page.file.name.includes("hub")) continue;
+    for (const ws of Array.isArray(raw) ? raw : [raw]) {          // FLATTEN workspace AS ws
+      const cell = valueCell(ws);
+      if (typeof cell !== "object" || !("link" in cell)) continue;
+      const key = cell.link.path;
+      const group = groups.get(key);
+      if (group) { group.latest = Math.max(group.latest, page.file.mtime); group.count += 1; }
+      else groups.set(key, { path: cell.link.path, label: cell.link.label, latest: page.file.mtime, count: 1 });
+    }
+  }
+  const rows = [...groups.values()].sort((a, b) => (b.latest - a.latest) || a.path.localeCompare(b.path));
+  const stamp = (ms: number) => { const d = new Date(ms); return `${localMonthDayYear(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  return { kind: "table", headers: ["Workspace", "最終更新", "更新ファイル数"], rows: rows.map(r => [linkCell(r.path, r.label), stamp(r.latest), r.count]) };
+}
+const localMonthDayYear = (d: Date) => `${String(d.getFullYear()).padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

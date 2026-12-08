@@ -60,5 +60,5 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 - ユーザーが手で行う「定義の作成」（`create_recurring_task`、`create_subscription`）は、Automation の対象外。プラグイン側に移すかは、Automation の設計が固まってから決める。
 
 ## 次の候補
-0. **一覧（Dataview の表）のプラグイン化**（`views`）: Idea、Knowledge（一覧・最近）、AI 提案は実装済み（旧 Dataview 版と全てのセルが一致。実機確認待ち）。残り: Project / Workspace / Note の表、Task の表（`task_table`、`task_attention`、`recurring_tasks`）、依存関係の表示（`task_dependencies`）、GitHub 状況（`project_github_status`）。
+0. **一覧（Dataview の表）のプラグイン化**（`views`）: Idea、Knowledge（一覧・最近）、AI 提案は実装済み（旧 Dataview 版と全てのセルが一致。実機確認待ち）。Project / Workspace / Note / 優先 Project / 更新された Workspace の表も実装済み（旧 Dataview 版と全てのセルが一致。実機確認待ち）。残り: Task の表（`task_table`、`task_attention`、`recurring_tasks`）、依存関係の表示（`task_dependencies`）、GitHub 状況（`project_github_status`）。
 1. **Work / Finance 系の続き**: 入力（`ledger`: Add Work / Add Expense / Add Income）、設定の Vault への移動（`96-Global/02-ledger/settings.json`）、月次サマリー（`ledger-summary`）は実装済み（実機確認済み）。日別の出費（`ledger-daily`、`ledger-per-day`）と Dashboard のカード（`ledger-dashboard`）も実装済み（旧 Dataview 版と要素の木が完全に一致。実機確認済み）。Doctor への家計簿・勤務の行の検査も実装済み（読み取り専用。実機確認済み）。カテゴリ別の詳細（`ledger-categories`、`ledger-income-categories`）と、Doctor Fix の家計簿の行の自動修正も実装済み（実機確認済み）。Work の表示（`ledger-work-daily`、`ledger-work-monthly`、`ledger-work-summary`）も実装済み（旧 Dataview 版と要素の木が完全に一致。実機確認待ち）。残り: Core の埋め込みの置き換え（実機で見比べて問題がないことは確認済み。Core のノートの書き換えを伴うので、別の承認が必要）。

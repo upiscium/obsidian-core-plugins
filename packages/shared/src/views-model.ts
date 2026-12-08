@@ -2,7 +2,8 @@
 export interface PageFile { path: string; name: string; basename: string; folder: string; mtime: number; ctime: number; mday: string }
 export interface Page { file: PageFile; [property: string]: unknown }
 
-export type Cell = string | number | { link: { path: string; label: string } };
+export interface StatusCount { status: string; label: string; count: number }
+export type Cell = string | number | { link: { path: string; label: string } } | { counts: StatusCount[] };
 export type ViewModel =
   | { kind: "paragraph"; text: string }
   | { kind: "table"; headers: string[]; rows: Cell[][] }

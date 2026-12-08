@@ -212,4 +212,10 @@ npm test
 - `core-knowledge`（旧 `knowledge_table`）: `source`（フォルダ。初期値 `11-Knowledge`）、`emptyMessage`。アーカイブ・削除済みと `hub` は出さない。
 - `core-recent-knowledge`（旧 `recent_knowledge_table`）: `source`、`days`（初期値 7）、`limit`（初期値 5）。
 - `core-proposals`（旧 `proposal_table`）: `mode: table | summary`、`emptyMessage`。`summary` は、承認待ちの提案の件数のカード。
+- `core-projects`（旧 `project_table`）: 開いている Workspace Entry の Project の表。`mode: active | archived`、`emptyMessage`。
+- `core-workspaces`（旧 `workspace_table`）: Workspace の表（Project の状態別の件数つき）。`emptyMessage`。
+- `core-project-hub`（旧 `project_hub_table`）: 全 Project の表。`mode`、`emptyMessage`。
+- `core-high-priority-projects`（旧 `high_priority_project_table`）: 優先度の高い Project。`emptyMessage`。
+- `core-notes`（旧 `note_table`）: Project / Workspace のノートの表。`type`、`mode`、`source`、`excludeCurrentFile`、`emptyMessage`。
+- `core-updated-workspaces`（旧 DQL の `updated-workspace-table`）: 直近 1 か月に更新のあった Workspace。最終更新は `YYYY-MM-DD HH:mm`（旧表示との一致は未検証）。
 - 旧 Dataview 版と、**表の見出し・全てのセル（リンクを含む）・並び順が一致**する（`test/views-parity.test.mjs`: 全モード × 絞り込み × 件数の上限、旧形式の採用、解決できない・曖昧な参照、アーカイブ・削除済み、期間の端、不正な設定値）。更新日が同じ場合の順序は、旧版はファイルの並び順、このプラグインはパス順（Vault の並びに依存しないため）。

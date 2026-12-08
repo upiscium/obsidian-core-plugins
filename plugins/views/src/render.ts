@@ -8,7 +8,14 @@ export interface Node {
 export type Open = (path: string) => void;
 
 function drawCell(td: Node, cell: Cell, open: Open): void {
-  if (typeof cell === "object") {
+  if (typeof cell === "object" && "counts" in cell) {
+    const box = td.createEl("div", { cls: "workspace-project-counts" });
+    for (const c of cell.counts) {
+      const item = box.createEl("span", { cls: "workspace-project-count", attr: { "data-project-status": c.status, "data-empty": c.count === 0 ? "true" : "false", "aria-label": `${c.label}: ${c.count}件` } });
+      item.createEl("span", { cls: "workspace-project-count-label", text: c.label });
+      item.createEl("strong", { cls: "workspace-project-count-value", text: String(c.count) });
+    }
+  } else if (typeof cell === "object") {
     const a = td.createEl("a", { cls: "internal-link", text: cell.link.label, attr: { "data-href": cell.link.path, href: cell.link.path } });
     (a as unknown as { onclick: (e: Event) => void }).onclick = (event: Event) => { event.preventDefault(); open(cell.link.path); };
   } else {

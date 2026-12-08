@@ -2,7 +2,7 @@ import { type MarkdownPostProcessorContext, MarkdownRenderChild, Plugin } from "
 import { type Args, parseArgs, resolveCurrent } from "./args";
 import {
   type IdeaConfig, type ProposalConfig, defaultIdeaConfig, defaultKnowledgeConfig, defaultProposalConfig, defaultRecentConfig,
-  ideaTable, knowledgeTable, proposalTable, recentKnowledge
+  highPriorityProjects, ideaTable, knowledgeTable, noteTable, projectHubTable, projectTable, proposalTable, recentKnowledge, updatedWorkspaces, workspaceTable
 } from "./models";
 import { type Node, draw } from "./render";
 import { readPages } from "./pages";
@@ -55,6 +55,24 @@ export default class ViewsPlugin extends Plugin {
         return recentKnowledge(pages, c, today.getTime());
       };
     });
+    const msg = (v: unknown, d: string) => typeof v === "string" ? v : d;
+    const mode = (v: unknown) => v === "archived" ? "archived" as const : "active" as const;
+    // The project / workspace tables of a Workspace Entry: `current` is the note holding the block.
+    this.block("core-projects", (args, source) => pages => {
+      const current = pages.find(p => p.file.path === source);
+      if (!current) throw new Error("このブロックは、Workspace のノートの中に置いてください。");
+      return projectTable(pages, current, { mode: mode(args.mode), emptyMessage: msg(args.emptyMessage, "対象のProjectはありません。") });
+    });
+    this.block("core-workspaces", args => pages => workspaceTable(pages, msg(args.emptyMessage, "Workspaceはまだありません。")));
+    this.block("core-project-hub", args => pages => projectHubTable(pages, { mode: mode(args.mode), emptyMessage: msg(args.emptyMessage, "対象のProjectはありません。") }));
+    this.block("core-high-priority-projects", args => pages => highPriorityProjects(pages, msg(args.emptyMessage, "High Priority Projectはありません。")));
+    this.block("core-notes", (args, source) => pages => {
+      const current = pages.find(p => p.file.path === source);
+      if (!current) throw new Error("このブロックは、ノートの中に置いてください。");
+      return noteTable(pages, current, { source: msg(args.source, current.file.folder), type: args.type as never, mode: mode(args.mode),
+        excludeCurrentFile: args.excludeCurrentFile === "false" ? false : true, emptyMessage: msg(args.emptyMessage, "対象のノートはありません。") });
+    });
+    this.block("core-updated-workspaces", () => pages => { const t = new Date(); t.setHours(0, 0, 0, 0); return updatedWorkspaces(pages, t.getTime()); });
     this.block("core-proposals", args => {
       const c: ProposalConfig = { ...defaultProposalConfig(), ...(args.mode === "summary" || args.mode === "table" ? { mode: args.mode } : {}), ...(typeof args.emptyMessage === "string" ? { emptyMessage: args.emptyMessage } : {}) };
       return pages => proposalTable(pages, c);
