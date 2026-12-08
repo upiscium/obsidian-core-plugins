@@ -5,11 +5,15 @@ import { rescheduleTask, type Deps as RescheduleDeps } from "./reschedule-flow";
 import { selectTaskContext, type Deps as ContextDeps } from "./context-flow";
 import { deleteTask, type Deps as DeleteDeps, type TaskFile } from "./delete-task-flow";
 import { promptText } from "./prompt";
+import { CreateTaskModal } from "./create-task-modal";
+import type { Deps as CreateDeps, Mode } from "./create-task-flow";
 import { choose } from "./suggest";
 
 export default class TasksPlugin extends Plugin {
   async onload() {
     this.addCommand({ id: "reschedule-task", name: "Reschedule Task (start / due)", callback: () => { void this.reschedule(); } });
+    this.addCommand({ id: "create-task", name: "Create Task", callback: () => { this.createTask("actionable"); } });
+    this.addCommand({ id: "create-backlog", name: "Create Backlog item", callback: () => { this.createTask("backlog"); } });
     this.addCommand({ id: "delete-task", name: "Delete Task (move to trash)", callback: () => { void this.deleteTask(); } });
     this.addCommand({ id: "set-task-context", name: "Set Task Workspace / Project", callback: () => { void this.context(); } });
     this.addCommand({ id: "add-parent-dependency", name: "Add parent Task (depends on)", callback: () => { void this.dependency(addParentDependency); } });
@@ -33,6 +37,29 @@ export default class TasksPlugin extends Plugin {
       notify: message => { new Notice(message); }
     };
     await rescheduleTask(deps);
+  }
+
+  private createTask(mode: Mode) {
+    const { workspace, metadataCache, fileManager, vault } = this.app;
+    const deps: CreateDeps = {
+      now: () => new Date(),
+      activeFile: () => workspace.getActiveFile() as never,
+      markdownFiles: () => vault.getMarkdownFiles(),
+      frontmatter: file => metadataCache.getFileCache(vault.getFileByPath(file.path) ?? (file as TFile))?.frontmatter,
+      fileAt: path => vault.getFileByPath(path) as never,
+      exists: path => vault.getAbstractFileByPath(path) !== null,
+      createFolder: async path => { await vault.createFolder(path); },
+      read: file => vault.read(file as TFile),
+      // Writes: one new Task note (02-Task/YYYY/MM), the Daily Note (created if missing; the Task link is added in one step),
+      // and the new Task's depends_on. Nothing else.
+      create: (path, content) => vault.create(path, content) as never,
+      processText: async (file, update) => { await vault.process(file as TFile, update); },
+      makeLink: (target, sourcePath, alias) => fileManager.generateMarkdownLink(target as TFile, sourcePath, undefined, alias),
+      resolveLink: (linkpath, sourcePath) => metadataCache.getFirstLinkpathDest(linkpath, sourcePath) as never,
+      update: (file, mutate) => fileManager.processFrontMatter(file as TFile, mutate),
+      notify: message => { new Notice(message); }
+    };
+    new CreateTaskModal(this.app, deps, mode).open();
   }
 
   private async deleteTask() {

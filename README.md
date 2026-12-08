@@ -6,7 +6,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | プラグイン | ID | 内容 |
 |---|---|---|
 | `plugins/hello` | `upiscium-core-hello` | 導入経路の確認用（コマンドを 1 つ登録するだけ） |
-| `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（日程の変更、依存関係の追加・削除） |
+| `plugins/tasks` | `upiscium-core-tasks` | Task コマンド（作成、日程の変更、依存関係の追加・削除、Workspace / Project の設定、削除） |
 | `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
 | `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea / Workspace Note / Project Note として保持、Knowledge への昇格） |
 | `plugins/ledger` | `upiscium-core-ledger` | 勤務時間・支出・収入の入力（1 画面のフォーム）、勤務先と家計簿の設定、月次サマリー |
@@ -192,3 +192,10 @@ npm test
 ## Ledger（勤務の表示）
 - コードブロック: ````ledger-work-daily````（その日の勤務時間。複数の記録は合算）、````ledger-work-monthly````（月の、日付 × 勤務先ごとの表）、````ledger-work-summary````（勤務日数と合計の勤務時間。Monthly Note の中、または `month:` を指定したときは、勤務先別の表も出す。Dashboard では「今月の」の 2 行だけ）。日付・月は、家計簿の表示と同じ順序（ブロックの引数 → `target_date` / `target_month` → ノート名 → 今日・今月）で決める。
 - 旧 Dataview 版（`daily_work.js`、`monthly_work.js`、`work_summary.js`）と、**要素の木が完全に一致**する（`test/work-views-parity.test.mjs`: 1 日に複数の勤務先、勤務先なし（「未指定」）、時刻つきの日付、小数・0・負・文字の勤務時間、コードブロック内の行、他の月の行、Monthly Note のない月、Dashboard での「今月の」表示）。集計は、旧 `work_time_utils.js` の移植。
+
+## Tasks（Task の作成）
+- コマンド: 「Create Task」「Create Backlog item」。旧 QuickAdd の `add-task` / `add-backlog`（`create_task.js` / `backlog_task.js` / `task_create_flow.js`。タイトル → 優先度 → 開始日 → 期限 → Workspace → Project → 依存 Task の順に、7 回前後の質問）を、**1 つのフォーム**にした。画面の先頭に「作られる内容」（タイトル・期限・Workspace・依存の数）を固定し、問題があれば理由を表示して、「作成する」を押せなくする。
+- フォーム: 通常 Task / Backlog の切り替え、タイトル、優先度（ボタン）、取り掛かる予定日と期限（今日・明日・明後日・3 日後・1 週間後・1 ヶ月後のボタン、または日付ピッカー）、Workspace と Project（Workspace を選ぶと、その Workspace の Project だけが出る）、依存 Task（「＋ 追加」で、未完了の Task から選ぶ）。スマホでは、フォームを画面の上に固定し、キーボードで打つ欄（タイトル）を上に置いてある。
+- 作られるものは、旧実装と**同じ**: `02-Task/YYYY/MM/YYYYMMDD-HHmmss-SSS-<タイトル>.md`、frontmatter（`source`、`created`、`start` / `due`、`workspace` / `project`、`priority`、`triaged: true`、`backlog`、`depends_on`）、テンプレートの本文。通常 Task は、その日の Daily Note（なければテンプレートから作る）の「# Tasks」にリンクを足す。Backlog は、Daily Note に触れない。書き込みの順序と Notice も同じ。
+- 旧実装との違い: (1) 作る直前に、選んだ Workspace / Project がまだ使えるか、依存 Task がまだ未完了かを確認する。(2) Daily Note への追記は、読んで書く 2 段階ではなく、1 回の書き込み（`vault.process`）にした。(3) 失敗の Notice に、例外の内容を出さない。
+- テスト: `test/create-task-parity.test.mjs` が、旧 `task_create_flow.js` を QuickAdd の質問に答える形で動かし、フォームの入力と同じ内容の Task を作らせて、**作られたノート・Daily Note・依存・書き込みの順序・Notice の一致**を、200 通り以上（通常 / Backlog、タイトルの種類、優先度、Workspace / Project、依存、Daily Note の有無・形、開いているノートの有無）で確認する。

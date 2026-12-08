@@ -12,6 +12,7 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 | `validate_vault`、`validate_task_dependencies`（Doctor の診断） | `doctor` / Run Doctor (read-only) | なし（読み取り専用） | 実機確認済み（旧検証との比較テストあり） |
 | `reschedule_task` | `tasks` / Reschedule Task (start / due) | `start`, `due` | 実機確認済み（旧実装との比較テストあり） |
 | `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` | `tasks` / Add parent Task、Add child Task、Remove Task dependency | `depends_on`（開いている Task、または選んだ Task） | 実機確認済み（旧実装との比較テストあり） |
+| `create_task` / `backlog_task` / `task_create_flow`（QuickAdd の `add-task` / `add-backlog`） | `tasks` / Create Task、Create Backlog item（1 画面のフォーム） | `02-Task/YYYY/MM/` に新規 Task 1 件、Daily Note（なければ作る。通常 Task のみリンクを追加）、新しい Task の `depends_on` | 実装済み・旧 QuickAdd フローとの比較テストあり。**実機確認待ち** |
 | `select_task_context` | `tasks` / Set Task Workspace / Project | `workspace`, `project`（開いている Task） | 実機確認済み（旧実装との比較テストあり） |
 | `create_idea` | `entities` / Create Idea | `05-Idea/` に新規ノート 1 件（既存ノートは変更しない） | 実機確認済み（旧実装との比較テストあり） |
 | `adopt_idea` / `cancel_idea_adoption` / `archive_idea` | `entities` / Adopt Idea into a Project、Cancel Idea adoption、Archive Idea | `status`, `adopted_project`, `adopted_at`（開いている Idea） | 実機確認済み（旧実装との比較テストあり。候補探索で frontmatter のないノートを無視する点だけ意図した違い） |
@@ -34,7 +35,6 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 |---|---|---|---|---|
 | `create_recurring_task` | 191 | `createFolder`, `vault.create` | 新規ノート | Recurring の自動生成と競合しないよう、単一 Writer の確認が必要 |
 | `generate_recurring_tasks` | 92 | `createFolder`, `vault.create` | 新規ノート | **自動 Writer（Startup から呼ばれる）。移行は最後**。プラグイン化の対象外とする案もある |
-| Task の作成（`create_task` / `backlog_task` / `task_create_flow`） | 約 150〜240 | `vault.create` | 新規ノート | QuickAdd 経由（`00-command` には入口がない）。範囲が大きい |
 
 ### Idea / Entity 系（`entities` プラグインの候補）
 | 旧コマンド | 行 | 書き込み | 書き込む項目 | 移行の見立て |
