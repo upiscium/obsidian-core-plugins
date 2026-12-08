@@ -4,9 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-const dirs = [path.join(import.meta.dirname, "..", "src"), path.join(import.meta.dirname, "..", "..", "..", "packages", "shared", "src", "safe-fix.ts")];
-const files = [...fs.readdirSync(dirs[0]).map(f => path.join(dirs[0], f)), dirs[1]];
-const FORBIDDEN = [/\.modify\s*\(/, /\.process\s*\(/, /\.create\s*\(/, /\.createFolder\s*\(/, /\.delete\s*\(/, /\.trash\s*\(/, /trashFile/, /\.rename\s*\(/,
+const shared = path.join(import.meta.dirname, "..", "..", "..", "packages", "shared", "src");
+const dirs = [path.join(import.meta.dirname, "..", "src"), path.join(shared, "safe-fix.ts"), path.join(shared, "ledger-fix.ts")];
+const files = [...fs.readdirSync(dirs[0]).map(f => path.join(dirs[0], f)), dirs[1], dirs[2]];
+const FORBIDDEN = [/\.modify\s*\(/, /\.create\s*\(/, /\.createFolder\s*\(/, /\.delete\s*\(/, /\.trash\s*\(/, /trashFile/, /\.rename\s*\(/,
   /renameFile/, /\.append\s*\(/, /\.copy\s*\(/, /adapter\s*\./, /\.write\s*\(/, /requestUrl|fetch\s*\(/, /require\s*\(/, /from\s+["'](?:fs|path|child_process|electron)/];
 
 test("Doctor Fix writes only through processFrontMatter", () => {
@@ -16,4 +17,7 @@ test("Doctor Fix writes only through processFrontMatter", () => {
   }
   const main = fs.readFileSync(path.join(dirs[0], "main.ts"), "utf8");
   assert.equal((main.match(/processFrontMatter/g) ?? []).length, 1);
+  // The only other write: replacing the text of a Monthly Note in one step, for the planned ledger lines.
+  assert.equal((main.match(/vault\.process\(/g) ?? []).length, 1);
+  for (const file of files.filter(f => !f.endsWith("main.ts"))) assert.doesNotMatch(fs.readFileSync(file, "utf8"), /\.process\s*\(/, file);
 });

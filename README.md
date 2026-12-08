@@ -10,7 +10,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
 | `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea / Workspace Note / Project Note として保持、Knowledge への昇格） |
 | `plugins/ledger` | `upiscium-core-ledger` | 勤務時間・支出・収入の入力（1 画面のフォーム）、勤務先と家計簿の設定、月次サマリー |
-| `plugins/doctor-fix` | `upiscium-core-doctor-fix` | Doctor が検出した関連項目の「安全な修正」（起動時に自動、元に戻せる） |
+| `plugins/doctor-fix` | `upiscium-core-doctor-fix` | Doctor が検出した関連項目と家計簿の行の「安全な修正」（起動時に自動、元に戻せる） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -174,3 +174,17 @@ npm test
 - 旧 Dataview 版（`daily_budget.js`、`per_day_budget.js`、`dashboard_finance_summary.js`）と、**要素の木（クラス・文字・スタイル・title）が完全に一致**するように作ってある。`test/views-parity.test.mjs` が、旧スクリプトを偽の Dataview 上で動かして、日付・月ごとに木を丸ごと比べる（記録のある日・ない日、Monthly Note のない月、不正な金額、コードブロック内の行を含む）。
 - Dashboard の初期残高は、旧版の `0` の直接書きではなく、設定（`96-Global/02-ledger/settings.json`）の値を使う。
 - 旧 Core の埋め込み（`daily-budget`、`per-day-budget`、`finance-summary` など）は、そのまま残してある。
+
+## Ledger（カテゴリ別の詳細）
+- コードブロック: ````ledger-categories````（支出。カテゴリで絞り込める表と、明細）、````ledger-income-categories````（収入。カテゴリ別の件数・合計・割合と、明細）。`month: YYYY-MM` でその月の Monthly Note を読む。指定がなければ、ブロックのあるノート自体を読む（旧 Dataview 版と同じ）。
+- 旧 Dataview 版との一致: 支出は、**要素の木が完全に一致**し、絞り込みの選択肢を全て切り替えたあとの木も一致する（`test/categories-parity.test.mjs`）。収入は、旧版が出力する段落・表・見出しの内容（数値・並び順）が一致する。Dataview が `0` を偽として扱うこと（金額 0 の行は表に出ない）と、日付から時刻を落とすことも、同じにしてある。
+
+## Doctor Fix（家計簿の行の自動修正）
+- Monthly Note の家計簿・勤務の行のうち、**意味が一意に決まる値だけ**を、集計が読める形に直す。削除や推測は、しない。
+  - 金額: `3,400円` → `3400`、`¥ 1 500` → `1500`、`１２００` → `1200`（`1,2,3` や `12,34` のように、桁区切りとして不自然なものは直さない）。
+  - 日付: `2026/12/1`、`2026.1.5`、`2026-1-5` → `YYYY-MM-DD`（実在する日付のときだけ）。
+  - `[expense::]` `[income::]` `[work_min::]` のある行だけが対象。コードブロックの中、他の項目、行の他の部分（空白を含む）は、そのまま。
+- 起動時の自動修正に含まれる（設定「家計簿の行も直す」。初期値はオン）。手動のコマンド「Run safe fixes now」では、行ごとに before / after を見てから適用する。
+- 1 つのノートの修正は、1 回の書き込み（`vault.process`）で行い、**行の内容が計画のときと同じときだけ**書き換える（編集されていれば skip）。2 回目は何も見つからない（べき等）。直す前の行の全文が記録され、「Undo last Doctor fix」で元に戻せる（その後で変えた行には、触らない）。改行コード（CRLF）は保つ。
+- 直せないもの（重複した `subscription_key`、カテゴリのない行、金額が数字でない行など）は、Doctor が指摘するだけで、自動では直さない。
+- テスト: `test/ledger-fix.test.mjs`（直す条件、行の完全一致、直したあとの集計と Doctor の指摘）、`test/ledger-flow.test.mjs`（起動時・手動・競合・失敗・元に戻す・設定）、`test/write-scope.test.mjs`（書き込みが `processFrontMatter` と、計画した行の書き換え 1 か所だけであること）。
