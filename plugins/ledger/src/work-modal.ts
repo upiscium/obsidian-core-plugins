@@ -1,7 +1,7 @@
 import { type App, Modal, Notice, Platform, Setting } from "obsidian";
 import { MONTHLY_FOLDER, buildWorkRecord, formatWorkDuration, isRealDate, normalizeWorkplaceInput, parseWorkDuration } from "../../../packages/shared/src/work";
 import { normalizeName } from "../../../packages/shared/src/workplace-registry";
-import { keyboardSafe } from "../../../packages/shared/src/ui";
+import { keyboardSafe, preserveScroll } from "../../../packages/shared/src/ui";
 import { type Deps, type WorkplaceChoice, recordWork, workplaceOptions } from "./work-flow";
 
 const NEW = "__new__";
@@ -77,7 +77,7 @@ class AddWorkModal extends Modal {
     new Setting(contentEl).setName("勤務先").addDropdown(d => {
       for (const name of this.options.ordered) d.addOption(name, name === this.options.default_workplace ? `★ ${name}` : name);
       d.addOption(NEW, "＋ 新しい勤務先を登録");
-      d.setValue(this.selection).onChange(v => { this.selection = v; this.render(); });
+      d.setValue(this.selection).onChange(v => { this.selection = v; preserveScroll(this.modalEl, this.contentEl, () => this.render()); });
     });
     contentEl.createEl("div", { text: this.hint }).style.opacity = "0.7";
     if (this.selection === NEW) {

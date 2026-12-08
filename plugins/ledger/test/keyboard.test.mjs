@@ -1,6 +1,6 @@
-// Modals must stay usable with the on-screen keyboard open: limited to the visible area, scrolling
-// inside it, anchored to the top on phones (Android's keyboard may overlay a full-height viewport),
-// and the focused field is brought into view.
+// Modals must stay usable with the on-screen keyboard open, but only a text field of the modal itself counts as
+// "keyboard open": date pickers, drop-downs, buttons and other modals (a chooser opened from the form) must not
+// shrink the form, and tapping a button must never move the page.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -8,6 +8,7 @@ function setup({ visualViewport = true, innerHeight = 800, availHeight = 800, vv
   const listeners = { vv: {}, content: {} };
   const timers = [];
   const state = { active: null };
+  const inside = new Set();
   globalThis.document = { get activeElement() { return state.active; } };
   globalThis.window = {
     innerHeight, screen: { availHeight },
@@ -18,17 +19,17 @@ function setup({ visualViewport = true, innerHeight = 800, availHeight = 800, vv
       removeEventListener: type => { delete listeners.vv[type]; }
     } : null
   };
-  const modalEl = { style: {} };
+  const modalEl = { style: {}, scrollTop: 0 };
   const containerEl = { style: {} };
   const scrolled = [];
   const contentEl = {
+    scrollTop: 0, contains: el => inside.has(el),
     addEventListener: (type, fn) => { listeners.content[type] = fn; },
     removeEventListener: type => { delete listeners.content[type]; }
   };
-  const field = { tagName: "INPUT", scrollIntoView: opts => scrolled.push(opts) };
-  const button = { tagName: "BUTTON", scrollIntoView: opts => scrolled.push(opts) };
+  const el = (tagName, type, isInside = true) => { const e = { tagName, type, scrollIntoView: opts => scrolled.push(opts) }; if (isInside) inside.add(e); return e; };
   const run = () => { const pending = timers.splice(0); for (const [fn] of pending) fn(); };
-  return { listeners, timers, modalEl, containerEl, contentEl, scrolled, field, button, state, run };
+  return { listeners, timers, modalEl, containerEl, contentEl, scrolled, state, run, el };
 }
 const load = () => import("../../../.test-build/shared-ui.mjs");
 
@@ -45,43 +46,57 @@ test("the modal is limited to the visible area and follows a shrinking viewport"
   assert.deepEqual([Object.keys(env.listeners.vv), Object.keys(env.listeners.content)], [[], []]);
 });
 
-test("on phones the modal is pinned to the top and, while a field is focused, stays above the keyboard even if the viewport does not shrink", async () => {
+test("on phones a focused text field of the modal keeps it above the keyboard; leaving it restores the height", async () => {
   const { keyboardSafe } = await load();
-  const env = setup({ innerHeight: 800, availHeight: 800, vvHeight: 800 });   // Android: the keyboard is drawn over a full-height viewport
+  const env = setup();
   keyboardSafe(env.modalEl, env.contentEl, { anchorTop: true, containerEl: env.containerEl });
   assert.equal(env.containerEl.style.alignItems, "flex-start");
-  assert.equal(env.modalEl.style.maxHeight, "736px");                          // keyboard closed: nearly the whole screen
-  env.state.active = env.field;
-  env.listeners.content.focusin({ target: env.field });
-  assert.equal(env.modalEl.style.maxHeight, "360px");                          // keyboard open: the upper 45%
-  // moving to another field must not relax the limit in between
-  env.listeners.content.focusout({});
-  env.listeners.content.focusin({ target: env.field });
-  env.run();
+  assert.equal(env.modalEl.style.maxHeight, "736px");
+  const text = env.el("INPUT", "text");
+  env.state.active = text;
+  env.listeners.content.focusin({ target: text });
   assert.equal(env.modalEl.style.maxHeight, "360px");
-  // leaving the last field restores the full height
-  env.state.active = env.button;
-  env.listeners.content.focusout({});
-  env.run();
+  env.listeners.content.focusout({}); env.listeners.content.focusin({ target: text }); env.run();
+  assert.equal(env.modalEl.style.maxHeight, "360px");                    // moving between fields: no flicker
+  env.state.active = env.el("BUTTON");
+  env.listeners.content.focusout({}); env.run();
   assert.equal(env.modalEl.style.maxHeight, "736px");
 });
 
-test("a viewport that does shrink is respected as well", async () => {
+test("date pickers, drop-downs, buttons and checkboxes do not count as the keyboard and never scroll the page", async () => {
   const { keyboardSafe } = await load();
-  const env = setup({ innerHeight: 450, availHeight: 800, vvHeight: 450 });
+  const env = setup();
   keyboardSafe(env.modalEl, env.contentEl, { anchorTop: true, containerEl: env.containerEl });
-  env.state.active = env.field;
-  env.listeners.content.focusin({ target: env.field });
-  assert.equal(env.modalEl.style.maxHeight, "360px");
-  assert.ok(Number.parseInt(env.modalEl.style.maxHeight) <= 450 * 0.92);
+  for (const target of [env.el("INPUT", "date"), env.el("INPUT", "time"), env.el("INPUT", "checkbox"), env.el("SELECT"), env.el("BUTTON")]) {
+    env.state.active = target;
+    env.listeners.content.focusin({ target });
+    env.run();
+    assert.equal(env.modalEl.style.maxHeight, "736px", `${target.tagName}/${target.type}`);
+  }
+  assert.deepEqual(env.scrolled, []);
+  assert.deepEqual(env.timers, []);
 });
 
-test("the focused field is scrolled into view after the keyboard animation, and null targets are ignored", async () => {
+test("a text field of another modal (a chooser opened from the form) does not keep the form shrunk", async () => {
+  const { keyboardSafe } = await load();
+  const env = setup();
+  keyboardSafe(env.modalEl, env.contentEl, { anchorTop: true, containerEl: env.containerEl });
+  const mine = env.el("INPUT", "text");
+  env.state.active = mine; env.listeners.content.focusin({ target: mine });
+  assert.equal(env.modalEl.style.maxHeight, "360px");
+  const foreign = env.el("INPUT", "search", false);          // the chooser's own search box
+  env.state.active = foreign;
+  env.listeners.content.focusout({}); env.run();
+  assert.equal(env.modalEl.style.maxHeight, "736px");
+});
+
+test("a focused text field is scrolled into view after the keyboard animation", async () => {
   const { keyboardSafe } = await load();
   const env = setup();
   keyboardSafe(env.modalEl, env.contentEl);
-  env.state.active = env.field;
-  env.listeners.content.focusin({ target: env.field });
+  const text = env.el("INPUT", "text");
+  env.state.active = text;
+  env.listeners.content.focusin({ target: text });
   assert.ok(env.timers[0][1] >= 200);
   env.run();
   assert.deepEqual(env.scrolled, [{ block: "center", behavior: "smooth" }]);
@@ -94,4 +109,12 @@ test("without visualViewport it falls back to the window height and never throws
   const release = keyboardSafe(env.modalEl, env.contentEl);
   assert.equal(env.modalEl.style.maxHeight, "736px");
   release();
+});
+
+test("rebuilding the content keeps the scroll position", async () => {
+  const { preserveScroll } = await load();
+  const env = setup();
+  env.modalEl.scrollTop = 420; env.contentEl.scrollTop = 17;
+  preserveScroll(env.modalEl, env.contentEl, () => { env.modalEl.scrollTop = 0; env.contentEl.scrollTop = 0; });
+  assert.deepEqual([env.modalEl.scrollTop, env.contentEl.scrollTop], [420, 17]);
 });

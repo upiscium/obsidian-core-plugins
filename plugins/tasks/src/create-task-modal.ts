@@ -1,5 +1,5 @@
 import { type App, Modal, Platform, Setting } from "obsidian";
-import { keyboardSafe } from "../../../packages/shared/src/ui";
+import { keyboardSafe, preserveScroll } from "../../../packages/shared/src/ui";
 import { DATE_PRESETS, fmt, relativeDate, strictDate } from "../../../packages/shared/src/task-create";
 import type { EntityNote } from "../../../packages/shared/src/entity";
 import {
@@ -26,7 +26,12 @@ export class CreateTaskModal extends Modal {
 
   constructor(app: App, private deps: Deps, mode: Mode) { super(app); this.mode = mode; }
 
+  private chipRefs: Array<{ el: HTMLElement; selected(): boolean }> = [];
+
   onOpen() { this.render(true); }
+
+  /** Structural change (mode, Workspace, dependencies): rebuild, but stay where the user was. */
+  private rebuild() { preserveScroll(this.modalEl, this.contentEl, () => this.render()); }
 
   private input(): TaskInput {
     return { mode: this.mode, title: this.title, priority: this.priority, start: this.mode === "backlog" ? null : this.start,
@@ -47,6 +52,7 @@ export class CreateTaskModal extends Modal {
   private render(focusTitle = false) {
     const { contentEl } = this;
     contentEl.empty();
+    this.chipRefs = [];
     this.release();
     this.release = keyboardSafe(this.modalEl, contentEl, { anchorTop: Platform.isMobile, containerEl: this.containerEl });
     contentEl.createEl("h3", { text: this.mode === "backlog" ? "Backlogに追加" : "Taskを作成" });
@@ -58,7 +64,7 @@ export class CreateTaskModal extends Modal {
     const modeRow = contentEl.createEl("div"); Object.assign(modeRow.style, { display: "flex", gap: "0.4em", marginBottom: "0.6em" });
     for (const [mode, label] of [["actionable", "通常Task（期限あり）"], ["backlog", "Backlog（期限なし）"]] as const) {
       const b = modeRow.createEl("button", { text: label, cls: this.mode === mode ? "mod-cta" : "" });
-      b.onclick = () => { this.mode = mode; this.render(); };
+      b.onclick = () => { this.mode = mode; this.rebuild(); };
     }
 
     new Setting(contentEl).setName(this.mode === "backlog" ? "Backlogタイトル" : "Taskタイトル").addText(t => {
@@ -68,18 +74,18 @@ export class CreateTaskModal extends Modal {
       if (focusTitle) window.setTimeout(() => t.inputEl.focus(), 0);
     });
 
-    this.chips(contentEl, "優先度", PRIORITIES.map(([value, label]) => ({ label, selected: this.priority === value, onPick: () => { this.priority = value; this.render(); } })));
+    this.chips(contentEl, "優先度", PRIORITIES.map(([value, label]) => ({ label, selected: () => this.priority === value, onPick: () => { this.priority = value; } })));
 
     if (this.mode === "actionable") {
-      this.dateRow(contentEl, "取り掛かる予定日", this.start, v => { this.start = v; }, true);
-      this.dateRow(contentEl, "期限", this.due, v => { this.due = v; }, false);
+      this.dateRow(contentEl, "取り掛かる予定日", () => this.start, v => { this.start = v; }, true);
+      this.dateRow(contentEl, "期限", () => this.due, v => { this.due = v; }, false);
     }
 
     const workspaces = eligibleWorkspaces(this.deps);
     new Setting(contentEl).setName("Workspace").addDropdown(d => {
       d.addOption("", "▫️ 設定しない");
       for (const w of workspaces) d.addOption(w.file.path, w.displayName);
-      d.setValue(this.workspace?.file.path ?? "").onChange(v => { this.workspace = workspaces.find(w => w.file.path === v) ?? null; this.project = null; this.render(); });
+      d.setValue(this.workspace?.file.path ?? "").onChange(v => { this.workspace = workspaces.find(w => w.file.path === v) ?? null; this.project = null; this.rebuild(); });
     });
     if (this.workspace) {
       const projects = eligibleProjects(this.deps, this.workspace);
@@ -94,13 +100,13 @@ export class CreateTaskModal extends Modal {
 
     const dependencySetting = new Setting(contentEl).setName("依存Task").setDesc(this.dependencies.length ? "" : "なし");
     for (const dep of this.dependencies) {
-      dependencySetting.addButton(b => b.setButtonText(`${dep.title} ✕`).onClick(() => { this.dependencies = this.dependencies.filter(d => d !== dep); this.render(); }));
+      dependencySetting.addButton(b => b.setButtonText(`${dep.title} ✕`).onClick(() => { this.dependencies = this.dependencies.filter(d => d !== dep); this.rebuild(); }));
     }
     dependencySetting.addButton(b => b.setButtonText("＋ 追加").onClick(async () => {
       const available = dependencyCandidates(this.deps).filter(c => !this.dependencies.some(d => d.file.path === c.file.path));
       if (available.length === 0) return;
       const picked = await choose(this.app, "依存Taskを選択", available.map(candidateLabel), available);
-      if (picked) { this.dependencies = [...this.dependencies, picked]; this.render(); }
+      if (picked) { this.dependencies = [...this.dependencies, picked]; this.rebuild(); }
     }));
 
     new Setting(contentEl)
@@ -109,27 +115,33 @@ export class CreateTaskModal extends Modal {
     this.update();
   }
 
-  private chips(parent: HTMLElement, label: string, items: Array<{ label: string; selected: boolean; onPick(): void }>) {
+  private chips(parent: HTMLElement, label: string, items: Array<{ label: string; selected(): boolean; onPick(): void }>) {
     const setting = new Setting(parent).setName(label);
     const row = setting.controlEl.createEl("div"); Object.assign(row.style, { display: "flex", gap: "0.3em", flexWrap: "wrap", justifyContent: "flex-end" });
-    for (const item of items) row.createEl("button", { text: item.label, cls: item.selected ? "mod-cta" : "" }).onclick = item.onPick;
+    for (const item of items) {
+      const el = row.createEl("button", { text: item.label, cls: item.selected() ? "mod-cta" : "" });
+      this.chipRefs.push({ el, selected: item.selected });
+      el.onclick = () => { item.onPick(); this.update(); };   // no rebuild: the page must not jump
+    }
   }
 
-  private dateRow(parent: HTMLElement, label: string, value: string | null, set: (v: string | null) => void, optional: boolean) {
+  private dateRow(parent: HTMLElement, label: string, get: () => string | null, set: (v: string | null) => void, optional: boolean) {
     const now = this.deps.now();
+    let dateInput: { setValue(v: string): unknown } | null = null;
     const items = [
-      ...(optional ? [{ label: "なし", selected: value === null, onPick: () => { set(null); this.render(); } }] : []),
-      ...DATE_PRESETS.map(p => ({ label: p, selected: value !== null && value === relativeDate(p, now), onPick: () => { set(relativeDate(p, now)); this.render(); } }))
+      ...(optional ? [{ label: "なし", selected: () => get() === null, onPick: () => { set(null); dateInput?.setValue(""); } }] : []),
+      ...DATE_PRESETS.map(p => ({ label: p, selected: () => get() !== null && get() === relativeDate(p, now), onPick: () => { set(relativeDate(p, now)); dateInput?.setValue(relativeDate(p, now)); } }))
     ];
     this.chips(parent, label, items);
     new Setting(parent).setName(`${label}（日付を選ぶ）`).addText(t => {
+      dateInput = t;
       t.inputEl.type = "date";
-      t.setValue(value ?? "").onChange(v => { set(v || null); this.update(); });
-      t.inputEl.addEventListener("blur", () => this.render());
+      t.setValue(get() ?? "").onChange(v => { set(v || null); this.update(); });
     });
   }
 
   private update() {
+    for (const chip of this.chipRefs) chip.el.classList.toggle("mod-cta", chip.selected());
     const problem = this.problem();
     this.previewEl.empty();
     if (problem) { this.previewEl.setText(problem); this.previewEl.style.color = "var(--text-error)"; }

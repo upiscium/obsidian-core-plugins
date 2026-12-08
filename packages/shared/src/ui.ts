@@ -1,22 +1,30 @@
-// Small UI helper shared by the plugins' modals (no Obsidian import: it only needs DOM elements).
+// Small UI helpers shared by the plugins' modals (no Obsidian import: they only need DOM elements).
 
 export interface KeyboardSafeOptions {
-  /** Phones: pin the modal to the top of the screen and keep it above the keyboard while a field is focused. */
+  /** Phones: pin the modal to the top of the screen and keep it above the keyboard while a text field is focused. */
   anchorTop?: boolean;
   /** The element that centers the modal (`modal.containerEl`); needed for `anchorTop`. */
   containerEl?: HTMLElement;
 }
 
-const isField = (el: Element | null): boolean =>
-  !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el as HTMLElement).isContentEditable === true);
+/** Types of `<input>` that bring up the on-screen keyboard. Date / time pickers, checkboxes and buttons do not. */
+const TEXT_INPUT_TYPES = new Set(["", "text", "search", "number", "tel", "email", "url", "password"]);
+
+export function isTextField(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  if (el.tagName === "TEXTAREA") return true;
+  if (el.tagName === "INPUT") return TEXT_INPUT_TYPES.has(String((el as HTMLInputElement).type ?? "").toLowerCase());
+  return (el as HTMLElement).isContentEditable === true;
+}
 
 /**
  * Keeps a modal usable when the on-screen keyboard is open.
  * - The modal never grows beyond the visible area and scrolls inside it.
- * - With `anchorTop` (phones) it sits at the top of the screen, and while a text field is focused it is
- *   limited to the part of the screen the keyboard does not cover (Android's WebView often leaves the
- *   viewport at full height and simply draws the keyboard over it, so the visible height cannot be trusted).
- * - The focused field is scrolled into view.
+ * - With `anchorTop` (phones) it sits at the top of the screen, and while a text field *of this modal* is
+ *   focused it is limited to the part of the screen the keyboard does not cover (Android's WebView often leaves
+ *   the viewport at full height and simply draws the keyboard over it, so the visible height cannot be trusted).
+ *   Date pickers, drop-downs, buttons and other modals (for example a chooser opened from this one) do not count.
+ * - The focused text field is scrolled into view; nothing else is ever scrolled (tapping a button must not move the page).
  * Returns a function that removes the listeners (call it from `onClose`).
  */
 export function keyboardSafe(modalEl: HTMLElement, contentEl: HTMLElement, options: KeyboardSafeOptions = {}): () => void {
@@ -35,20 +43,19 @@ export function keyboardSafe(modalEl: HTMLElement, contentEl: HTMLElement, optio
     (modalEl.style as unknown as Record<string, string>).overscrollBehavior = "contain";
   };
 
-  const reveal = (target: HTMLElement) => {
-    // Wait for the keyboard animation, then keep the field (and the line pinned above it) visible.
-    window.setTimeout(() => { if (typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 300);
-  };
+  const mine = (el: Element | null | undefined) => !!el && typeof contentEl.contains === "function" && contentEl.contains(el);
   const onFocusIn = (event: Event) => {
     const target = event.target as HTMLElement | null;
-    if (!target) return;
-    if (isField(target)) { focused = true; apply(); }
-    reveal(target);
+    if (!target || !isTextField(target) || !mine(target)) return;
+    focused = true; apply();
+    // Wait for the keyboard animation, then keep the field visible.
+    window.setTimeout(() => { if (typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 300);
   };
   const onFocusOut = () => {
-    // Moving between fields fires focusout then focusin: only relax the limit if nothing in the modal keeps focus.
+    // Moving between fields fires focusout then focusin: only relax the limit if no text field of this modal keeps focus.
     window.setTimeout(() => {
-      if (!isField(typeof document !== "undefined" ? document.activeElement : null)) { focused = false; apply(); }
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      if (!(isTextField(active) && mine(active))) { focused = false; apply(); }
     }, 150);
   };
 
@@ -67,4 +74,12 @@ export function keyboardSafe(modalEl: HTMLElement, contentEl: HTMLElement, optio
     contentEl.removeEventListener("focusin", onFocusIn);
     contentEl.removeEventListener("focusout", onFocusOut);
   };
+}
+
+/** Runs `rebuild` (which re-creates the modal's content) without losing the scroll position. */
+export function preserveScroll(modalEl: HTMLElement, contentEl: HTMLElement, rebuild: () => void): void {
+  const top = [modalEl.scrollTop, contentEl.scrollTop];
+  rebuild();
+  modalEl.scrollTop = top[0];
+  contentEl.scrollTop = top[1];
 }

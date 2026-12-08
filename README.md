@@ -199,3 +199,7 @@ npm test
 - 作られるものは、旧実装と**同じ**: `02-Task/YYYY/MM/YYYYMMDD-HHmmss-SSS-<タイトル>.md`、frontmatter（`source`、`created`、`start` / `due`、`workspace` / `project`、`priority`、`triaged: true`、`backlog`、`depends_on`）、テンプレートの本文。通常 Task は、その日の Daily Note（なければテンプレートから作る）の「# Tasks」にリンクを足す。Backlog は、Daily Note に触れない。書き込みの順序と Notice も同じ。
 - 旧実装との違い: (1) 作る直前に、選んだ Workspace / Project がまだ使えるか、依存 Task がまだ未完了かを確認する。(2) Daily Note への追記は、読んで書く 2 段階ではなく、1 回の書き込み（`vault.process`）にした。(3) 失敗の Notice に、例外の内容を出さない。
 - テスト: `test/create-task-parity.test.mjs` が、旧 `task_create_flow.js` を QuickAdd の質問に答える形で動かし、フォームの入力と同じ内容の Task を作らせて、**作られたノート・Daily Note・依存・書き込みの順序・Notice の一致**を、200 通り以上（通常 / Backlog、タイトルの種類、優先度、Workspace / Project、依存、Daily Note の有無・形、開いているノートの有無）で確認する。
+
+### モーダルの動き（スマホ）の補足
+- 「キーボードが開いている」と見なすのは、**そのモーダル自身の文字入力欄**にフォーカスがあるときだけ。日付ピッカー、ドロップダウン、ボタン、チェックボックス、そのモーダルから開いた別のモーダル（依存 Task の選択など）では、モーダルを縮めない。
+- ボタンを押したときに、画面を動かさない（スクロールするのは、文字入力欄にフォーカスが移ったときだけ）。優先度・期限・開始日のボタンは、画面を作り直さずに、選択の表示だけを更新する。Workspace・依存 Task・モードの変更で、画面を作り直すときも、スクロール位置を保つ。

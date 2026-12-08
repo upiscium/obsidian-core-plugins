@@ -1,5 +1,5 @@
 import { type App, Modal, Setting } from "obsidian";
-import { keyboardSafe } from "../../../packages/shared/src/ui";
+import { keyboardSafe, preserveScroll } from "../../../packages/shared/src/ui";
 import { previewReschedule } from "./preview";
 import type { Choice } from "./reschedule-flow";
 
@@ -54,7 +54,7 @@ class RescheduleModal extends Modal {
       .setDesc(current ? `現在: ${String(current)}` : "現在: 未設定")
       .addDropdown(d => {
         for (const [value, text] of options) d.addOption(value, text);
-        d.setValue(this.choice[presetKey]).onChange(value => { this.choice[presetKey] = value; this.render(); });
+        d.setValue(this.choice[presetKey]).onChange(value => { this.choice[presetKey] = value; preserveScroll(this.modalEl, this.contentEl, () => this.render()); });
       });
     if (this.choice[presetKey] === "custom") {
       new Setting(this.contentEl).setName(`${label} (YYYY-MM-DD)`).addText(t =>
