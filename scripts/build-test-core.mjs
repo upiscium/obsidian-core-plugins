@@ -38,3 +38,6 @@ await esbuild.build({ ...common, entryPoints: ["plugins/ledger/src/work-views.ts
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/work-time.ts"], outfile: ".test-build/shared-work-time.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/create-task-flow.ts"], outfile: ".test-build/tasks-create.mjs" });
 await esbuild.build({ ...common, entryPoints: ["packages/shared/src/task-create.ts"], outfile: ".test-build/shared-task-create.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/views/src/models.ts"], outfile: ".test-build/views-models.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/views/src/args.ts"], outfile: ".test-build/views-args.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/views/src/render.ts"], outfile: ".test-build/views-render.mjs" });

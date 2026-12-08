@@ -10,6 +10,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | `plugins/entities` | `upiscium-core-entities` | Workspace / Project / Idea コマンド（Create Idea、Idea の採用・採用取消・Archive・文脈の設定、Workspace / Project / Note の作成） |
 | `plugins/review` | `upiscium-core-review` | AI 提案のレビュー操作（破棄、Idea / Workspace Note / Project Note として保持、Knowledge への昇格） |
 | `plugins/ledger` | `upiscium-core-ledger` | 勤務時間・支出・収入の入力（1 画面のフォーム）、勤務先と家計簿の設定、月次サマリー |
+| `plugins/views` | `upiscium-core-views` | 一覧・表の表示（Idea、Knowledge、AI 提案。Dataview 不要） |
 | `plugins/doctor-fix` | `upiscium-core-doctor-fix` | Doctor が検出した関連項目と家計簿の行の「安全な修正」（起動時に自動、元に戻せる） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
@@ -203,3 +204,12 @@ npm test
 ### モーダルの動き（スマホ）の補足
 - 「キーボードが開いている」と見なすのは、**そのモーダル自身の文字入力欄**にフォーカスがあるときだけ。日付ピッカー、ドロップダウン、ボタン、チェックボックス、そのモーダルから開いた別のモーダル（依存 Task の選択など）では、モーダルを縮めない。
 - ボタンを押したときに、画面を動かさない（スクロールするのは、文字入力欄にフォーカスが移ったときだけ）。優先度・期限・開始日のボタンは、画面を作り直さずに、選択の表示だけを更新する。Workspace・依存 Task・モードの変更で、画面を作り直すときも、スクロール位置を保つ。
+
+## Views（一覧の表示）
+- コードブロックで、Dataview なしに、一覧を表示する。読み取り専用で、ノートは一切書き換えない。表は Dataview と同じクラス（`table-view-table` など）で描くので、テーマやスニペットがそのまま効く。リンクは、クリックでそのノートを開く。ノートが変わると、少し待って自動で描き直す。
+- ブロックの引数は `キー: 値` の行。`workspace: current` は、そのブロックのあるノート自身（旧 Dataview の埋め込みが `dv.current().file.path` を渡していたもの）。
+- `core-ideas`（旧 `idea_table`）: `mode: active | adopted | archived | all`、`workspace` / `project` / `adoptedProject`（パス、または `current`）、`limit`、`emptyMessage`。Workspace・関連 Project・採用先 Project を、**ちょうど 1 件に解決できるときだけ**リンクにし、それ以外は「（未解決）」。旧形式の採用（採用先なし）は「未設定（旧形式）」と表示する。
+- `core-knowledge`（旧 `knowledge_table`）: `source`（フォルダ。初期値 `11-Knowledge`）、`emptyMessage`。アーカイブ・削除済みと `hub` は出さない。
+- `core-recent-knowledge`（旧 `recent_knowledge_table`）: `source`、`days`（初期値 7）、`limit`（初期値 5）。
+- `core-proposals`（旧 `proposal_table`）: `mode: table | summary`、`emptyMessage`。`summary` は、承認待ちの提案の件数のカード。
+- 旧 Dataview 版と、**表の見出し・全てのセル（リンクを含む）・並び順が一致**する（`test/views-parity.test.mjs`: 全モード × 絞り込み × 件数の上限、旧形式の採用、解決できない・曖昧な参照、アーカイブ・削除済み、期間の端、不正な設定値）。更新日が同じ場合の順序は、旧版はファイルの並び順、このプラグインはパス順（Vault の並びに依存しないため）。

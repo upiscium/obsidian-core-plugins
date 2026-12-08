@@ -34,3 +34,9 @@ export function normalizeAdoptionDate(value: unknown): string | null {
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1] ? value : null;
 }
+
+const IDEA_LABELS: Record<string, string> = { active: "💡 Active", adopted: "✅ Adopted", archived: "📦 Archived" };
+export function ideaStatusLabel(value: unknown): string {
+  const key = normalizeIdeaStatus(value);
+  return key ? IDEA_LABELS[key] : `❓ ${String(value ?? "")}`;
+}

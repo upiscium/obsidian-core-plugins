@@ -1,0 +1,37 @@
+// Draws a ViewModel. The classes are Dataview's own, so the Vault's themes and snippets keep working.
+import type { Cell, ViewModel } from "../../../packages/shared/src/views-model";
+
+export interface Node {
+  createEl(tag: string, options?: { cls?: string; text?: string; attr?: Record<string, string> }): Node;
+  empty(): void;
+}
+export type Open = (path: string) => void;
+
+function drawCell(td: Node, cell: Cell, open: Open): void {
+  if (typeof cell === "object") {
+    const a = td.createEl("a", { cls: "internal-link", text: cell.link.label, attr: { "data-href": cell.link.path, href: cell.link.path } });
+    (a as unknown as { onclick: (e: Event) => void }).onclick = (event: Event) => { event.preventDefault(); open(cell.link.path); };
+  } else {
+    td.createEl("span", { text: String(cell) });
+  }
+}
+
+export function draw(root: Node, model: ViewModel, open: Open): void {
+  root.empty();
+  if (model.kind === "paragraph") { root.createEl("p", { text: model.text }); return; }
+  if (model.kind === "stat") {
+    const grid = root.createEl("div", { attr: { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:0.6rem;margin:0.5rem 0 1rem;" } });
+    const panel = grid.createEl("section", { cls: "oc-panel", attr: { style: "padding:0.75rem;" } });
+    panel.createEl("div", { cls: "oc-caption", text: model.caption });
+    panel.createEl("div", { cls: "oc-number", text: String(model.value), attr: { style: "font-size:1.35rem;font-weight:700;" } });
+    return;
+  }
+  const table = root.createEl("table", { cls: "table-view-table" });
+  const head = table.createEl("thead", { cls: "table-view-thead" }).createEl("tr", { cls: "table-view-tr-header" });
+  for (const header of model.headers) head.createEl("th", { cls: "table-view-th", text: header });
+  const body = table.createEl("tbody");
+  for (const row of model.rows) {
+    const tr = body.createEl("tr");
+    for (const cell of row) drawCell(tr.createEl("td"), cell, open);
+  }
+}

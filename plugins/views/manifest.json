@@ -1,0 +1,9 @@
+{
+  "id": "upiscium-core-views",
+  "name": "Upiscium Core Views",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Read-only list and table views for the ObsidianCore notes (Ideas, Knowledge, AI proposals, ...), as code blocks. No Dataview needed.",
+  "author": "upiscium",
+  "isDesktopOnly": false
+}

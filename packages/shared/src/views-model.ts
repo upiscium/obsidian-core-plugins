@@ -1,0 +1,25 @@
+// Neutral description of what a list view shows, so the same model can be drawn in a note and compared in tests.
+export interface PageFile { path: string; name: string; basename: string; folder: string; mtime: number; ctime: number; mday: string }
+export interface Page { file: PageFile; [property: string]: unknown }
+
+export type Cell = string | number | { link: { path: string; label: string } };
+export type ViewModel =
+  | { kind: "paragraph"; text: string }
+  | { kind: "table"; headers: string[]; rows: Cell[][] }
+  | { kind: "stat"; caption: string; value: number };
+
+export const linkCell = (path: string, label: string): Cell => ({ link: { path, label } });
+export const fileLink = (page: Page): Cell => linkCell(page.file.path, page.file.name);
+
+/** `YYYY-MM-DD` of a local date, as the views print `file.mday`. */
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getFullYear()).padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export function localMonthDay(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Newest first; equal times fall back to the path so the order never depends on how the Vault lists files. */
+export const byMtimeDesc = (a: Page, b: Page) => (b.file.mtime - a.file.mtime) || a.file.path.localeCompare(b.file.path);
