@@ -41,3 +41,4 @@ await esbuild.build({ ...common, entryPoints: ["packages/shared/src/task-create.
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/models.ts"], outfile: ".test-build/views-models.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/args.ts"], outfile: ".test-build/views-args.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/render.ts"], outfile: ".test-build/views-render.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/views/src/task-models.ts"], outfile: ".test-build/views-task-models.mjs" });

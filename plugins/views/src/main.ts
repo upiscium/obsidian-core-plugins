@@ -4,6 +4,7 @@ import {
   type IdeaConfig, type ProposalConfig, defaultIdeaConfig, defaultKnowledgeConfig, defaultProposalConfig, defaultRecentConfig,
   highPriorityProjects, ideaTable, knowledgeTable, noteTable, projectHubTable, projectTable, proposalTable, recentKnowledge, updatedWorkspaces, workspaceTable
 } from "./models";
+import { type TaskConfig, TASK_MODES, defaultTaskConfig, taskAttention, taskTable } from "./task-models";
 import { type Node, draw } from "./render";
 import { readPages } from "./pages";
 import type { Page, ViewModel } from "../../../packages/shared/src/views-model";
@@ -73,6 +74,16 @@ export default class ViewsPlugin extends Plugin {
         excludeCurrentFile: args.excludeCurrentFile === "false" ? false : true, emptyMessage: msg(args.emptyMessage, "対象のノートはありません。") });
     });
     this.block("core-updated-workspaces", () => pages => { const t = new Date(); t.setHours(0, 0, 0, 0); return updatedWorkspaces(pages, t.getTime()); });
+    const midnight = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime(); };
+    // Task tables (read-only: no done / delete / triage buttons). `project: current` / `workspace: current` filter by the note holding the block.
+    this.block("core-tasks", (args, source) => pages => {
+      const mode = (typeof args.mode === "string" ? args.mode : "primary") as TaskConfig["mode"];
+      if (!TASK_MODES.includes(mode)) throw new Error(`mode は ${TASK_MODES.join(" | ")} のいずれかにしてください (指定: ${String(args.mode)})`);
+      const c: TaskConfig = { ...defaultTaskConfig(), mode, source: msg(args.source, "02-Task"), emptyMessage: msg(args.emptyMessage, defaultTaskConfig().emptyMessage),
+        project: resolveCurrent(args.project, source), workspace: resolveCurrent(args.workspace, source) };
+      return taskTable(pages, c, midnight());
+    });
+    this.block("core-task-attention", args => pages => taskAttention(pages, midnight(), typeof args.doingStaleDays === "number" ? { doingStaleDays: args.doingStaleDays } : {}));
     this.block("core-proposals", args => {
       const c: ProposalConfig = { ...defaultProposalConfig(), ...(args.mode === "summary" || args.mode === "table" ? { mode: args.mode } : {}), ...(typeof args.emptyMessage === "string" ? { emptyMessage: args.emptyMessage } : {}) };
       return pages => proposalTable(pages, c);
