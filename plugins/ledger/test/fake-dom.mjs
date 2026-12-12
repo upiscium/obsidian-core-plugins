@@ -13,6 +13,7 @@ export class El {
   createEl(tag, opts = {}) { const el = new El(tag, opts); this.children.push(el); return el; }
   empty() { this.children = []; this.text = ""; }
   setText(t) { this.text = t; }
+  appendText(t) { this.text += t; }
   find(cls) { return [...this.walk()].filter(e => e.cls.split(/\s+/).includes(cls)); }
   *walk() { yield this; for (const c of this.children) yield* c.walk(); }
   /** Plain-data view used to compare two renderings. */

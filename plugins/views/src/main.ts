@@ -6,13 +6,15 @@ import {
 } from "./models";
 import { type TaskConfig, TASK_MODES, defaultTaskConfig, taskAttention, taskTable } from "./task-models";
 import { type Node, draw } from "./render";
+import { subscriptionTable } from "./subscription-model";
+import { type GhNode, renderGithubStatus } from "./github-status";
 import { readPages } from "./pages";
 import type { Page, ViewModel } from "../../../packages/shared/src/views-model";
 
 /** A block that redraws itself (after a short pause) when notes change, like the Dataview views did. */
 class LiveBlock extends MarkdownRenderChild {
   private timer: number | null = null;
-  constructor(el: HTMLElement, private plugin: ViewsPlugin, private build: (pages: Page[]) => ViewModel) { super(el); }
+  constructor(el: HTMLElement, private plugin: ViewsPlugin, private build: (pages: Page[]) => ViewModel | ((root: HTMLElement) => void)) { super(el); }
   onload() {
     this.paint();
     const again = () => this.schedule();
@@ -29,7 +31,9 @@ class LiveBlock extends MarkdownRenderChild {
   private paint() {
     let model: ViewModel;
     try {
-      model = this.build(readPages(this.plugin.app));
+      const built = this.build(readPages(this.plugin.app));
+      if (typeof built === "function") { built(this.containerEl); return; }
+      model = built;
     } catch (error) {
       model = { kind: "paragraph", text: `表示できません: ${String((error as Error)?.message ?? error)}` };
     }
@@ -84,13 +88,20 @@ export default class ViewsPlugin extends Plugin {
       return taskTable(pages, c, midnight());
     });
     this.block("core-task-attention", args => pages => taskAttention(pages, midnight(), typeof args.doingStaleDays === "number" ? { doingStaleDays: args.doingStaleDays } : {}));
+    // The GitHub status of the Project Entry holding the block (reads the Project's `Status` note).
+    this.block("core-github-status", (_args, source) => pages => {
+      const current = pages.find(p => p.file.path === source);
+      if (!current) throw new Error("このブロックは、Project のノートの中に置いてください。");
+      return root => renderGithubStatus(root as unknown as GhNode, pages, current);
+    });
+    this.block("core-subscriptions", () => pages => subscriptionTable(pages));
     this.block("core-proposals", args => {
       const c: ProposalConfig = { ...defaultProposalConfig(), ...(args.mode === "summary" || args.mode === "table" ? { mode: args.mode } : {}), ...(typeof args.emptyMessage === "string" ? { emptyMessage: args.emptyMessage } : {}) };
       return pages => proposalTable(pages, c);
     });
   }
 
-  private block(name: string, make: (args: Args, sourcePath: string) => (pages: Page[]) => ViewModel) {
+  private block(name: string, make: (args: Args, sourcePath: string) => (pages: Page[]) => ViewModel | ((root: HTMLElement) => void)) {
     this.registerMarkdownCodeBlockProcessor(name, (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
       ctx.addChild(new LiveBlock(el, this, make(parseArgs(source), ctx.sourcePath)));
     });

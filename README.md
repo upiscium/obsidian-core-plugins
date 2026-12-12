@@ -220,4 +220,6 @@ npm test
 - `core-updated-workspaces`（旧 DQL の `updated-workspace-table`）: 直近 1 か月に更新のあった Workspace。最終更新は `YYYY-MM-DD HH:mm`（旧表示との一致は未検証）。
 - `core-tasks`（旧 `task_table`）: Task の表。`mode: primary | overdue | today | next7 | next30 | later | inbox | backlog | completed`（初期値 `primary`）、`source`、`emptyMessage`、`project` / `workspace`（`current` でこのノート）。**参照専用**で、旧版の「完了」「削除」「昇格」「整理」の操作列はない（操作は `tasks` プラグインのコマンドを使う）。
 - `core-task-attention`（旧 `task_attention`）: Blocked の Task、長く更新されていない `doing`、実行できる Task のない running の Project。`doingStaleDays`（初期値 7）。
+- `core-github-status`（旧 `project_github_status`）: Project のノートに置く。`github_watch: true` と `github_repo` がある Project の、`Status` ノートの Open Issue / Open PR。
+- `core-subscriptions`（旧 `subscription_table`）: `96-Global/00-subscription` のサブスクの表（状態・金額（USD は円換算つき）・周期・開始・カテゴリ）。
 - 旧 Dataview 版と、**表の見出し・全てのセル（リンクを含む）・並び順が一致**する（`test/views-parity.test.mjs`: 全モード × 絞り込み × 件数の上限、旧形式の採用、解決できない・曖昧な参照、アーカイブ・削除済み、期間の端、不正な設定値）。更新日が同じ場合の順序は、旧版はファイルの並び順、このプラグインはパス順（Vault の並びに依存しないため）。
