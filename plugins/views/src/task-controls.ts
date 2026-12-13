@@ -14,7 +14,8 @@ export interface Ctl {
 const PRIORITIES = [["high", "🔴 高"], ["medium", "🟡 中"], ["low", "🟢 低"], ["none", "▫️ 無"]] as const;
 
 function button(td: Ctl, text: string, label: string): Ctl {
-  return td.createEl("button", { cls: "oc-button", text, attr: { type: "button", "aria-label": label } });
+  // nowrap: the label stays on one line however narrow the table gets
+  return td.createEl("button", { cls: "oc-button", text, attr: { type: "button", "aria-label": label, style: "white-space:nowrap" } });
 }
 
 /** Draws one action cell. `deps` is created per click so the Vault is read when the user acts. */

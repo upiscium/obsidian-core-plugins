@@ -13,7 +13,8 @@ test("a table is drawn with Dataview's classes and clickable internal links", ()
   const root = new El("div"); const opened = [];
   draw(root, { kind: "table", headers: ["Idea", "Status"], rows: [[{ link: { path: "05-Idea/A.md", label: "A" } }, "💡 Active"]] }, p => opened.push(p));
   const all = [...root.walk()];
-  assert.ok(all.some(e => e.tag === "table" && e.cls === "table-view-table"));
+  assert.ok(all.some(e => e.tag === "table" && e.cls === "dataview table-view-table"));
+  assert.ok(all.some(e => e.tag === "div" && /overflow-x:auto/.test(e.attr.style ?? "")), "a wide table scrolls inside its own box");
   assert.deepEqual(all.filter(e => e.tag === "th").map(e => e.text), ["Idea", "Status"]);
   const link = all.find(e => e.tag === "a");
   assert.equal(link.text, "A"); assert.equal(link.attr["data-href"], "05-Idea/A.md"); assert.equal(link.cls, "internal-link");

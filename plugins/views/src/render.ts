@@ -37,7 +37,9 @@ export function draw(root: Node, model: ViewModel, open: Open, drawAction?: Draw
     panel.createEl("div", { cls: "oc-number", text: String(model.value), attr: { style: "font-size:1.35rem;font-weight:700;" } });
     return;
   }
-  const table = root.createEl("table", { cls: "table-view-table" });
+  // Dataview's own table classes (the Core styles target `table.dataview`); a wide table scrolls sideways inside its own box.
+  const scroller = root.createEl("div", { attr: { style: "overflow-x:auto;max-width:100%" } });
+  const table = scroller.createEl("table", { cls: "dataview table-view-table" });
   const head = table.createEl("thead", { cls: "table-view-thead" }).createEl("tr", { cls: "table-view-tr-header" });
   for (const header of model.headers) head.createEl("th", { cls: "table-view-th", text: header });
   const body = table.createEl("tbody");
