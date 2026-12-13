@@ -1,8 +1,8 @@
 // Task tables (`task_table`, `task_attention`) as pure functions: pages in, a ViewModel out.
-// Read-only: the Dataview views also drew action columns (done / delete / promote / triage); those are not shown here.
-import { type Cell, type Page, type ViewModel, linkCell, localDay } from "../../../packages/shared/src/views-model";
+// The action columns (done / delete / promote / triage) are cells that only describe the control; the plugin draws and runs them.
+import { type ActionCell, type Cell, type Page, type TriageProject, type ViewModel, linkCell, localDay } from "../../../packages/shared/src/views-model";
 import { asArray, matchesReference, parseReference, referenceLabel } from "../../../packages/shared/src/reference";
-import { isWorkspaceActiveLifecycle, formatDate, normalizePriority, priorityLabel } from "../../../packages/shared/src/entity";
+import { type EntityNote, entityMatchesReference, findEntityNotes, isProjectTaskAssignableStatus, isWorkspaceTaskAssignableLifecycle, isWorkspaceActiveLifecycle, formatDate, normalizePriority, priorityLabel } from "../../../packages/shared/src/entity";
 import { isTaskActionableStatus, isTaskType, normalizeTaskStatus, stripTaskTimestamp, taskStatusLabel } from "../../../packages/shared/src/task";
 import { normalizeDateKey } from "../../../packages/shared/src/schedule";
 
@@ -12,8 +12,8 @@ const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2, non
 export type TaskMode = "primary" | "overdue" | "today" | "next7" | "next30" | "later" | "inbox" | "backlog" | "completed";
 export const TASK_MODES: TaskMode[] = ["primary", "overdue", "today", "next7", "next30", "later", "inbox", "backlog", "completed"];
 
-export interface TaskConfig { mode: TaskMode; source: string; emptyMessage: string; project: string | null; workspace: string | null }
-export const defaultTaskConfig = (): TaskConfig => ({ mode: "primary", source: "02-Task", emptyMessage: "対象のTaskはありません。", project: null, workspace: null });
+export interface TaskConfig { mode: TaskMode; source: string; emptyMessage: string; project: string | null; workspace: string | null; actions: boolean }
+export const defaultTaskConfig = (): TaskConfig => ({ mode: "primary", source: "02-Task", emptyMessage: "対象のTaskはありません。", project: null, workspace: null, actions: true });
 
 const closed = (v: unknown) => { const s = normalizeTaskStatus(v); return s === "done" || s === "cancelled"; };
 const taskPriorityOrder = (v: unknown) => { const k = normalizePriority(v); return k ? PRIORITY_ORDER[k] : 999; };
@@ -130,18 +130,48 @@ export function taskTable(pages: Page[], config: TaskConfig, todayMs: number): V
   };
   const prio = (t: Page) => priorityLabel(t.priority);
   const ref = (v: unknown) => referenceDisplay(pages, v);
+  const withActions = config.actions;
+  const act = (a: ActionCell): Cell[] => (withActions ? [a] : []);
+  const done = (t: Page) => act({ action: "done", path: t.file.path, title: taskTitle(t) });
+  const del = (t: Page, completedOnly = false) => act({ action: "delete", path: t.file.path, title: taskTitle(t), completedOnly });
+  const head = (...names: string[]) => (withActions ? names : []);
   if (config.mode === "completed") {
-    return { kind: "table", headers: ["Task", "完了日", "Priority", "Due", "Workspace", "Project"],
-      rows: tasks.map(t => [link(t), formatDate(t.completed), prio(t), formatDate(t.due), ref(t.workspace), ref(t.project)]) };
+    return { kind: "table", headers: ["Task", "完了日", "Priority", "Due", "Workspace", "Project", ...head("削除")],
+      rows: tasks.map(t => [link(t), formatDate(t.completed), prio(t), formatDate(t.due), ref(t.workspace), ref(t.project), ...del(t, true)]) };
   }
   if (config.mode === "backlog") {
-    return { kind: "table", headers: ["Task", "Status", "Priority", "Workspace", "Project", "Modified"],
-      rows: tasks.map(t => [link(t), effective(t), prio(t), ref(t.workspace), ref(t.project), localDay(t.file.mtime)]) };
+    return { kind: "table", headers: [...head("昇格"), "Task", "Status", "Priority", "Workspace", "Project", "Modified", ...head("削除")],
+      rows: tasks.map(t => [...act({ action: "promote", path: t.file.path, title: taskTitle(t) }), link(t), effective(t), prio(t), ref(t.workspace), ref(t.project), localDay(t.file.mtime), ...del(t)]) };
   }
-  const common = (t: Page): Cell[] => [link(t), effective(t), prio(t), formatDate(t.start), formatDate(t.due), ref(t.workspace), ref(t.project)];
-  const headers = ["Task", "Status", "Priority", "Start", "Due", "Workspace", "Project"];
-  if (config.mode === "inbox") return { kind: "table", headers: [...headers, "Source", "Created"], rows: tasks.map(t => [...common(t), ref(t.source), formatDate(t.created)]) };
-  return { kind: "table", headers, rows: tasks.map(common) };
+  const common = (t: Page): Cell[] => [...done(t), link(t), effective(t), prio(t), formatDate(t.start), formatDate(t.due), ref(t.workspace), ref(t.project)];
+  const headers = [...head("完了"), "Task", "Status", "Priority", "Start", "Due", "Workspace", "Project"];
+  if (config.mode === "inbox") {
+    const triage = withActions ? triageOptions(pages) : null;
+    return { kind: "table", headers: [...head("整理"), ...headers, "Source", "Created", ...head("削除")],
+      rows: tasks.map(t => [...(triage ? [triageCell(t, triage)] : []), ...common(t), ref(t.source), formatDate(t.created), ...del(t)]) };
+  }
+  return { kind: "table", headers: [...headers, ...head("削除")], rows: tasks.map(t => [...common(t), ...del(t)]) };
+}
+
+// ---- the "整理" (triage) control of an Inbox Task ----
+interface TriageLists { workspaces: EntityNote[]; projects: EntityNote[] }
+function triageOptions(pages: Page[]): TriageLists {
+  const source = { markdownFiles: () => pages.map(p => p.file), frontmatter: (file: { path: string }) => pages.find(p => p.file.path === file.path) as never };
+  return {
+    workspaces: findEntityNotes(source, { folder: "03-Workspace", types: ["workspace"], isEligible: e => isWorkspaceTaskAssignableLifecycle(e.lifecycle) }),
+    projects: findEntityNotes(source, { folder: "10-Project", types: ["project"], isEligible: e => isProjectTaskAssignableStatus(e.status) })
+  };
+}
+function triageCell(task: Page, lists: TriageLists): ActionCell {
+  const projectsOf = (workspace: EntityNote | null) => (workspace ? lists.projects.filter(p => entityMatchesReference(p.workspace, workspace)) : []);
+  const workspace = lists.workspaces.find(w => entityMatchesReference(task.workspace, w)) ?? null;
+  const project = projectsOf(workspace).find(p => entityMatchesReference(task.project, p)) ?? null;
+  const projects: TriageProject[] = lists.projects.map(p => ({
+    path: p.file.path, label: p.displayName, workspaces: lists.workspaces.filter(w => entityMatchesReference(p.workspace, w)).map(w => w.file.path)
+  }));
+  return { action: "triage", path: task.file.path, title: taskTitle(task), priority: normalizePriority(task.priority) ?? "none",
+    start: key(task.start) ?? "", due: key(task.due) ?? "", workspace: workspace?.file.path ?? "", project: project?.file.path ?? "",
+    workspaces: lists.workspaces.map(w => ({ path: w.file.path, label: w.displayName })), projects };
 }
 const stripTaskTitle = (p: Page) => stripTaskTimestamp(p.file.name);
 

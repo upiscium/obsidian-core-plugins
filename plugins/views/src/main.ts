@@ -1,4 +1,8 @@
-import { type MarkdownPostProcessorContext, MarkdownRenderChild, Plugin } from "obsidian";
+import { type MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Plugin, type TFile } from "obsidian";
+import { confirmModal } from "./confirm";
+import type { ActionDeps } from "./task-actions";
+import { type Ctl, drawAction } from "./task-controls";
+import type { TaskFile } from "../../tasks/src/delete-task-flow";
 import { type Args, parseArgs, resolveCurrent } from "./args";
 import {
   type IdeaConfig, type ProposalConfig, defaultIdeaConfig, defaultKnowledgeConfig, defaultProposalConfig, defaultRecentConfig,
@@ -37,11 +41,35 @@ class LiveBlock extends MarkdownRenderChild {
     } catch (error) {
       model = { kind: "paragraph", text: `表示できません: ${String((error as Error)?.message ?? error)}` };
     }
-    draw(this.containerEl as unknown as Node, model, path => { void this.plugin.app.workspace.openLinkText(path, "", false); });
+    draw(this.containerEl as unknown as Node, model, path => { void this.plugin.app.workspace.openLinkText(path, "", false); },
+      (td, cell, removeRow) => drawAction(td as unknown as Ctl, cell, removeRow, () => this.plugin.actionDeps()));
   }
 }
 
 export default class ViewsPlugin extends Plugin {
+  /**
+   * What the Task table buttons may do. Writes: `processFrontMatter` of the one Task (done / Inbox / triage) and moving
+   * one Task to the local trash (`.trash`), each only when the user clicks. Nothing else is written by this plugin.
+   */
+  actionDeps(): ActionDeps {
+    const { vault, fileManager, metadataCache } = this.app;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return {
+      file: path => { const f = vault.getAbstractFileByPath(path); return f && "extension" in f ? (f as unknown as TaskFile) : null; },
+      update: (file, mutate) => fileManager.processFrontMatter(file as unknown as TFile, mutate),
+      notify: message => { new Notice(message); },
+      today: () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; },
+      link: (path, sourcePath, label) => {
+        const target = vault.getFileByPath(path);
+        if (!target) throw new Error(`ノートが見つかりません: ${path}`);
+        return fileManager.generateMarkdownLink(target, sourcePath, undefined, label);
+      },
+      frontmatter: file => metadataCache.getFileCache(file as unknown as TFile)?.frontmatter,
+      confirmDelete: ({ message }) => confirmModal(this.app, "Taskを削除", message, "削除"),
+      trash: file => vault.trash(file as unknown as TFile, false)
+    };
+  }
+
   async onload() {
     this.block("core-ideas", (args, source) => {
       const c: IdeaConfig = { ...defaultIdeaConfig(), mode: (args.mode as IdeaConfig["mode"]) ?? "active",
@@ -84,7 +112,8 @@ export default class ViewsPlugin extends Plugin {
       const mode = (typeof args.mode === "string" ? args.mode : "primary") as TaskConfig["mode"];
       if (!TASK_MODES.includes(mode)) throw new Error(`mode は ${TASK_MODES.join(" | ")} のいずれかにしてください (指定: ${String(args.mode)})`);
       const c: TaskConfig = { ...defaultTaskConfig(), mode, source: msg(args.source, "02-Task"), emptyMessage: msg(args.emptyMessage, defaultTaskConfig().emptyMessage),
-        project: resolveCurrent(args.project, source), workspace: resolveCurrent(args.workspace, source) };
+        project: resolveCurrent(args.project, source), workspace: resolveCurrent(args.workspace, source),
+        actions: !(args.actions === "false" || args.actions === 0) };
       return taskTable(pages, c, midnight());
     });
     this.block("core-task-attention", args => pages => taskAttention(pages, midnight(), typeof args.doingStaleDays === "number" ? { doingStaleDays: args.doingStaleDays } : {}));

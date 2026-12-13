@@ -218,7 +218,7 @@ npm test
 - `core-high-priority-projects`（旧 `high_priority_project_table`）: 優先度の高い Project。`emptyMessage`。
 - `core-notes`（旧 `note_table`）: Project / Workspace のノートの表。`type`、`mode`、`source`、`excludeCurrentFile`、`emptyMessage`。
 - `core-updated-workspaces`（旧 DQL の `updated-workspace-table`）: 直近 1 か月に更新のあった Workspace。最終更新は `YYYY-MM-DD HH:mm`（旧表示との一致は未検証）。
-- `core-tasks`（旧 `task_table`）: Task の表。`mode: primary | overdue | today | next7 | next30 | later | inbox | backlog | completed`（初期値 `primary`）、`source`、`emptyMessage`、`project` / `workspace`（`current` でこのノート）。**参照専用**で、旧版の「完了」「削除」「昇格」「整理」の操作列はない（操作は `tasks` プラグインのコマンドを使う）。
+- `core-tasks`（旧 `task_table`）: Task の表。`mode: primary | overdue | today | next7 | next30 | later | inbox | backlog | completed`（初期値 `primary`）、`source`、`emptyMessage`、`project` / `workspace`（`current` でこのノート）、`actions: false`（操作列を出さない）。旧版と同じ操作列がある: **完了**（チェックで `status: done`、`completed` は既存の日付を残して無ければ今日）、**Inboxへ**（Backlog の Task を `backlog: false`・`triaged: false` に）、**整理**（Inbox の Task の priority / start / due / Workspace / Project と `triaged: true`）、**削除**（確認のあと、その 1 件をローカルのゴミ箱へ）。書き込みは、クリックしたときの 1 Task だけ（`processFrontMatter` と `vault.trash`）。
 - `core-task-attention`（旧 `task_attention`）: Blocked の Task、長く更新されていない `doing`、実行できる Task のない running の Project。`doingStaleDays`（初期値 7）。
 - `core-github-status`（旧 `project_github_status`）: Project のノートに置く。`github_watch: true` と `github_repo` がある Project の、`Status` ノートの Open Issue / Open PR。
 - `core-subscriptions`（旧 `subscription_table`）: `96-Global/00-subscription` のサブスクの表（状態・金額（USD は円換算つき）・周期・開始・カテゴリ）。

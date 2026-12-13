@@ -3,7 +3,16 @@ export interface PageFile { path: string; name: string; basename: string; folder
 export interface Page { file: PageFile; [property: string]: unknown }
 
 export interface StatusCount { status: string; label: string; count: number }
-export type Cell = string | number | { link: { path: string; label: string } } | { counts: StatusCount[] };
+export interface TriageOption { path: string; label: string }
+export interface TriageProject extends TriageOption { /** Workspaces (paths) this Project belongs to; the Project list follows the chosen Workspace. */ workspaces: string[] }
+/** A button or control in a Task table. The plugin draws it; the model only says what and for which Task. */
+export type ActionCell =
+  | { action: "done"; path: string; title: string }
+  | { action: "promote"; path: string; title: string }
+  | { action: "delete"; path: string; title: string; completedOnly: boolean }
+  | { action: "triage"; path: string; title: string; priority: string; start: string; due: string; workspace: string; project: string;
+      workspaces: TriageOption[]; projects: TriageProject[] };
+export type Cell = string | number | { link: { path: string; label: string } } | { counts: StatusCount[] } | ActionCell;
 export type ViewModel =
   | { kind: "paragraph"; text: string }
   | { kind: "table"; headers: string[]; rows: Cell[][] }

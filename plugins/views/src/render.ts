@@ -1,14 +1,18 @@
 // Draws a ViewModel. The classes are Dataview's own, so the Vault's themes and snippets keep working.
-import type { Cell, ViewModel } from "../../../packages/shared/src/views-model";
+import type { ActionCell, Cell, ViewModel } from "../../../packages/shared/src/views-model";
 
 export interface Node {
   createEl(tag: string, options?: { cls?: string; text?: string; attr?: Record<string, string> }): Node;
   empty(): void;
 }
 export type Open = (path: string) => void;
+/** Draws the control of an action cell (Task tables). `removeRow` drops the table row once the action is done. */
+export type DrawAction = (td: Node, cell: ActionCell, removeRow: () => void) => void;
 
-function drawCell(td: Node, cell: Cell, open: Open): void {
-  if (typeof cell === "object" && "counts" in cell) {
+function drawCell(td: Node, cell: Cell, open: Open, drawAction: DrawAction | undefined, removeRow: () => void): void {
+  if (typeof cell === "object" && "action" in cell) {
+    drawAction?.(td, cell, removeRow);
+  } else if (typeof cell === "object" && "counts" in cell) {
     const box = td.createEl("div", { cls: "workspace-project-counts" });
     for (const c of cell.counts) {
       const item = box.createEl("span", { cls: "workspace-project-count", attr: { "data-project-status": c.status, "data-empty": c.count === 0 ? "true" : "false", "aria-label": `${c.label}: ${c.count}件` } });
@@ -23,7 +27,7 @@ function drawCell(td: Node, cell: Cell, open: Open): void {
   }
 }
 
-export function draw(root: Node, model: ViewModel, open: Open): void {
+export function draw(root: Node, model: ViewModel, open: Open, drawAction?: DrawAction): void {
   root.empty();
   if (model.kind === "paragraph") { root.createEl("p", { text: model.text }); return; }
   if (model.kind === "stat") {
@@ -39,6 +43,7 @@ export function draw(root: Node, model: ViewModel, open: Open): void {
   const body = table.createEl("tbody");
   for (const row of model.rows) {
     const tr = body.createEl("tr");
-    for (const cell of row) drawCell(tr.createEl("td"), cell, open);
+    const removeRow = () => (tr as unknown as { remove(): void }).remove();
+    for (const cell of row) drawCell(tr.createEl("td"), cell, open, drawAction, removeRow);
   }
 }
