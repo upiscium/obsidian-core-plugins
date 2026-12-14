@@ -8,7 +8,7 @@ import {
   type IdeaConfig, type ProposalConfig, defaultIdeaConfig, defaultKnowledgeConfig, defaultProposalConfig, defaultRecentConfig,
   highPriorityProjects, ideaTable, knowledgeTable, noteTable, projectHubTable, projectTable, proposalTable, recentKnowledge, updatedWorkspaces, workspaceTable
 } from "./models";
-import { type TaskConfig, TASK_MODES, defaultTaskConfig, taskAttention, taskTable } from "./task-models";
+import { type TaskConfig, TASK_MODES, defaultTaskConfig, taskAttention, taskDependencies, taskTable } from "./task-models";
 import { type Node, draw } from "./render";
 import { subscriptionTable } from "./subscription-model";
 import { type GhNode, renderGithubStatus } from "./github-status";
@@ -115,6 +115,12 @@ export default class ViewsPlugin extends Plugin {
         project: resolveCurrent(args.project, source), workspace: resolveCurrent(args.workspace, source),
         actions: !(args.actions === "false" || args.actions === 0) };
       return taskTable(pages, c, midnight());
+    });
+    // The Task note's "Dependency" section: what this Task depends on and what depends on it.
+    this.block("core-task-dependencies", (_args, source) => pages => {
+      const current = pages.find(p => p.file.path === source);
+      if (!current) throw new Error("このブロックは、Task のノートの中に置いてください。");
+      return taskDependencies(pages, current);
     });
     this.block("core-task-attention", args => pages => taskAttention(pages, midnight(), typeof args.doingStaleDays === "number" ? { doingStaleDays: args.doingStaleDays } : {}));
     // The GitHub status of the Project Entry holding the block (reads the Project's `Status` note).

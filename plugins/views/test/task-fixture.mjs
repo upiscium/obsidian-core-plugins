@@ -25,7 +25,7 @@ export class DT {
 }
 const parseDate = text => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text); return m ? new DT(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime()) : null; };
 const num = v => (v instanceof DT ? v.ms : v);
-const compare = (a, b) => { a = num(a); b = num(b); return a < b ? -1 : a > b ? 1 : 0; };
+export const compare = (a, b) => { a = num(a); b = num(b); return a < b ? -1 : a > b ? 1 : 0; };
 
 const day = off => { const d = new Date(TODAY); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const wl = (p, alias) => `[[${p}${alias ? `|${alias}` : ""}]]`;
@@ -84,7 +84,7 @@ const mk = (s, legacy) => {
 export const pluginPages = specs.map(s => mk(s, false));
 export const legacyPages = specs.map(s => mk(s, true));
 
-export class Arr extends Array { where(fn) { return Arr.from(this.filter(fn)); } }
+export class Arr extends Array { where(fn) { return Arr.from(this.filter(fn)); } array() { return [...this]; } }
 const handler = { get: (t, k) => (k in t ? t[k] : k === "style" || k === "dataset" || k === "classList" ? (t[k] = new Proxy({}, handler)) : (...a) => undefined), set: (t, k, v) => { t[k] = v; return true; } };
 /** Runs a legacy Dataview view and returns the first thing it drew (a table with the control cells as the view built them). */
 export async function runLegacyRaw(file, input, env = {}) {

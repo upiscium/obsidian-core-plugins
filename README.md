@@ -221,6 +221,7 @@ npm test
 - `core-updated-workspaces`（旧 DQL の `updated-workspace-table`）: 直近 1 か月に更新のあった Workspace。最終更新は `YYYY-MM-DD HH:mm`（旧表示との一致は未検証）。
 - `core-tasks`（旧 `task_table`）: Task の表。`mode: primary | overdue | today | next7 | next30 | later | inbox | backlog | completed`（初期値 `primary`）、`source`、`emptyMessage`、`project` / `workspace`（`current` でこのノート）、`actions: false`（操作列を出さない）。旧版と同じ操作列がある: **完了**（チェックで `status: done`、`completed` は既存の日付を残して無ければ今日）、**Inboxへ**（Backlog の Task を `backlog: false`・`triaged: false` に）、**整理**（Inbox の Task の priority / start / due / Workspace / Project と `triaged: true`）、**削除**（確認のあと、その 1 件をローカルのゴミ箱へ）。書き込みは、クリックしたときの 1 Task だけ（`processFrontMatter` と `vault.trash`）。
 - `core-task-attention`（旧 `task_attention`）: Blocked の Task、長く更新されていない `doing`、実行できる Task のない running の Project。`doingStaleDays`（初期値 7）。
+- `core-task-dependencies`（旧 `task_dependencies`）: Task のノートに置く。「このTaskが依存するTask」と「このTaskに依存するTask」の 2 つの表（見出しつき）。参照先が見つからない依存は、書かれたままの文字と「⚠️ 参照不明」で出す。
 - `core-github-status`（旧 `project_github_status`）: Project のノートに置く。`github_watch: true` と `github_repo` がある Project の、`Status` ノートの Open Issue / Open PR。
 - `core-subscriptions`（旧 `subscription_table`）: `96-Global/00-subscription` のサブスクの表（状態・金額（USD は円換算つき）・周期・開始・カテゴリ）。
 - 旧 Dataview 版と、**表の見出し・全てのセル（リンクを含む）・並び順が一致**する（`test/views-parity.test.mjs`: 全モード × 絞り込み × 件数の上限、旧形式の採用、解決できない・曖昧な参照、アーカイブ・削除済み、期間の端、不正な設定値）。更新日が同じ場合の順序は、旧版はファイルの並び順、このプラグインはパス順（Vault の並びに依存しないため）。

@@ -29,6 +29,14 @@ function drawCell(td: Node, cell: Cell, open: Open, drawAction: DrawAction | und
 
 export function draw(root: Node, model: ViewModel, open: Open, drawAction?: DrawAction): void {
   root.empty();
+  drawInto(root, model, open, drawAction);
+}
+
+function drawInto(root: Node, model: ViewModel, open: Open, drawAction?: DrawAction): void {
+  if (model.kind === "sections") {
+    for (const section of model.sections) { root.createEl("h3", { text: section.heading }); drawInto(root, section.body, open, drawAction); }
+    return;
+  }
   if (model.kind === "paragraph") { root.createEl("p", { text: model.text }); return; }
   if (model.kind === "stat") {
     const grid = root.createEl("div", { attr: { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:0.6rem;margin:0.5rem 0 1rem;" } });

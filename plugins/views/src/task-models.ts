@@ -3,7 +3,7 @@
 import { type ActionCell, type Cell, type Page, type TriageProject, type ViewModel, linkCell, localDay } from "../../../packages/shared/src/views-model";
 import { asArray, matchesReference, parseReference, referenceLabel } from "../../../packages/shared/src/reference";
 import { type EntityNote, entityMatchesReference, findEntityNotes, isProjectTaskAssignableStatus, isWorkspaceTaskAssignableLifecycle, isWorkspaceActiveLifecycle, formatDate, normalizePriority, priorityLabel } from "../../../packages/shared/src/entity";
-import { isTaskActionableStatus, isTaskType, normalizeTaskStatus, stripTaskTimestamp, taskStatusLabel } from "../../../packages/shared/src/task";
+import { isTaskActionableStatus, isTaskType, normalizeTaskStatus, stripTaskTimestamp, taskStatusLabel, taskStatusOrder } from "../../../packages/shared/src/task";
 import { normalizeDateKey } from "../../../packages/shared/src/schedule";
 
 const DAY_MS = 86400000;
@@ -24,7 +24,7 @@ const addDaysKey = (k: string, n: number) => { const [y, m, d] = k.split("-").ma
 export const dayKey = (ms: number) => localDay(ms);
 
 /** `dv.page(path)`: a full path (with or without `.md`), else the note with that name. */
-function resolvePage(pages: Page[], raw: unknown): Page | null {
+export function resolvePage(pages: Page[], raw: unknown): Page | null {
   if (!raw) return null;
   const path = parseReference(raw).path;
   if (!path) return null;
@@ -219,4 +219,25 @@ export function taskAttention(pages: Page[], todayMs: number, overrides: { doing
   const all = [...rows.map(r => r.cells), ...projectRows];
   if (all.length === 0) return { kind: "paragraph", text: "要対応のTask / Projectはありません。" };
   return { kind: "table", headers: ["Type", "Item", "Due", "Reason"], rows: all };
+}
+
+// ---------------------------------------------------------------- task_dependencies.js
+/** The Tasks the open Task depends on, and the Tasks that depend on it (the "Dependency" section of a Task note). */
+export function taskDependencies(pages: Page[], current: Page): ViewModel {
+  const title = (p: Page) => String(p?.title ?? "").trim() || stripTaskTimestamp(p?.file?.name ?? "Task");
+  const row = (page: Page | null, raw: unknown = null): Cell[] =>
+    page ? [linkCell(page.file.path, title(page)), taskStatusLabel(page.status)] : [String(raw ?? ""), "⚠️ 参照不明"];
+  const deps = asArray(current?.depends_on);
+  const upstream: ViewModel = deps.length === 0
+    ? { kind: "paragraph", text: "依存Taskはありません。" }
+    : { kind: "table", headers: ["Task", "Status"], rows: deps.map(value => row(resolvePage(pages, value), value)) };
+  const dependents = pages
+    .filter(p => p.file.path.startsWith("02-Task/") && isTaskType(p.type))
+    .filter(p => p.file.path !== current?.file?.path)
+    .filter(p => asArray(p.depends_on).some(value => resolvePage(pages, value)?.file?.path === current?.file?.path))
+    .sort((a, b) => (taskStatusOrder(a.status) - taskStatusOrder(b.status)) || title(a).localeCompare(title(b), "ja"));
+  const downstream: ViewModel = dependents.length === 0
+    ? { kind: "paragraph", text: "このTaskに依存するTaskはありません。" }
+    : { kind: "table", headers: ["Task", "Status"], rows: dependents.map(p => row(p)) };
+  return { kind: "sections", sections: [{ heading: "このTaskが依存するTask", body: upstream }, { heading: "このTaskに依存するTask", body: downstream }] };
 }

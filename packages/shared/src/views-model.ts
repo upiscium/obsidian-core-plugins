@@ -16,7 +16,9 @@ export type Cell = string | number | { link: { path: string; label: string } } |
 export type ViewModel =
   | { kind: "paragraph"; text: string }
   | { kind: "table"; headers: string[]; rows: Cell[][] }
-  | { kind: "stat"; caption: string; value: number };
+  | { kind: "stat"; caption: string; value: number }
+  /** Several views under headings (Dataview's `dv.header(3, ...)` followed by a paragraph or table). */
+  | { kind: "sections"; sections: { heading: string; body: ViewModel }[] };
 
 export const linkCell = (path: string, label: string): Cell => ({ link: { path, label } });
 export const fileLink = (page: Page): Cell => linkCell(page.file.path, page.file.name);
