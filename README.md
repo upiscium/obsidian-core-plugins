@@ -29,6 +29,7 @@ BRAT の制約: 記録はリポジトリ単位で 1 つの frozen 版だけで�
 
 ## Doctor（読み取り専用）
 - コマンド「Run Doctor (read-only)」で診断し、結果を一覧表示する（ノートへのリンク付き、先頭 300 件）。「Copy JSON」で全件を取得できる。
+- Core の埋め込みが使うプラグイン（`upiscium-core-views`、`upiscium-core-ledger`）が、入っていない・無効のときは警告する（`core-*` / `ledger-*` のコードブロックが表にならず、コードのまま見えるため）。BRAT での入れ方と有効化の場所を、メッセージに示す。Obsidian がプラグインの一覧を渡さないときは、何も報告しない。
 - ノートは一切書き換えない。書き込み・ネットワーク・Node 専用 API を使っていないことを、`test/read-only.test.mjs` が検査する。
 - 既存の `validate_vault.js` と `validate_task_dependencies.js`（ObsidianCore `18ca849`）と同じメッセージ・同じ判定にしてある。`test/parity.test.mjs` が、同じ入力に対する両者の結果を、順序を問わない集合（重複も数える）として比較する。
 - 家計簿・勤務の行の検査（Monthly Note の `01-MonthlyNote/**/YYYY-MM.md`）: 集計に正しく入らない行を、行番号つきで報告する。日付がない・実在しない・ノートの月と違う、金額が正の数でない（集計に入らない）、支出と収入が同じ行にある、カテゴリがない・設定に登録されていない（`96-Global/02-ledger/settings.json` がある場合のみ）、決済手段が設定にない、`subscription_key` の重複（二重計上）、勤務時間（`work_min`）が正の整数でない、勤務先がない。コードブロックの中は見ない。読み取り専用。

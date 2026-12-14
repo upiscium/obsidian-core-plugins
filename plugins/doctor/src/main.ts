@@ -1,6 +1,7 @@
 import { Notice, Plugin } from "obsidian";
 import { diagnose } from "../../../packages/doctor-core/src/diagnose";
 import { diagnoseLedger } from "../../../packages/doctor-core/src/ledger-diagnose";
+import { diagnosePlugins } from "../../../packages/doctor-core/src/plugin-diagnose";
 import type { VaultSnapshot } from "../../../packages/doctor-core/src/types";
 import { readSettings } from "../../../packages/shared/src/ledger-settings";
 import type { RegistryVault } from "../../../packages/shared/src/workplace-registry";
@@ -45,6 +46,15 @@ export default class DoctorPlugin extends Plugin {
     report.summary.ledgerLines = ledger.lines;
     report.summary.errors += ledger.issues.filter(i => i.severity === "error").length;
     report.summary.warnings += ledger.issues.filter(i => i.severity === "warning").length;
+
+    // The plugins the Core embeds draw with (read-only; the list is skipped when Obsidian does not expose it).
+    const pluginApi = (this.app as unknown as { plugins?: { manifests?: Record<string, unknown>; enabledPlugins?: Set<string> } }).plugins;
+    const plugins = diagnosePlugins({
+      installed: pluginApi?.manifests ? new Set(Object.keys(pluginApi.manifests)) : null,
+      enabled: pluginApi?.enabledPlugins ?? null
+    });
+    report.issues.push(...plugins);
+    report.summary.warnings += plugins.length;
 
     const { errors, warnings, entities, notes, tasks, ideas, cycleTasks, ledgerLines } = report.summary;
     new Notice(`Doctor: error ${errors} / warning ${warnings} / entity ${entities} / note ${notes} / task ${tasks} / idea ${ideas} / cycle ${cycleTasks} / ledger ${ledgerLines}`);

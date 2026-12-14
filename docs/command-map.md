@@ -9,7 +9,7 @@ ObsidianCore #243 の「コマンドごとの対応表」のたたき台。**公
 ## 移行済み
 | 旧コマンド | 新プラグイン / コマンド | 書き込む項目 | 状態 |
 |---|---|---|---|
-| `validate_vault`、`validate_task_dependencies`（Doctor の診断） | `doctor` / Run Doctor (read-only) | なし（読み取り専用） | 実機確認済み（旧検証との比較テストあり） |
+| `validate_vault`、`validate_task_dependencies`（Doctor の診断） | `doctor` / Run Doctor (read-only) | なし（読み取り専用） | 実機確認済み（旧検証との比較テストあり）。Core の埋め込みが使う `views` / `ledger` プラグインの未導入・無効の警告も追加（実機確認待ち） |
 | `reschedule_task` | `tasks` / Reschedule Task (start / due) | `start`, `due` | 実機確認済み（旧実装との比較テストあり） |
 | `add_task_dependency` / `add_child_task_dependency` / `remove_task_dependency` | `tasks` / Add parent Task、Add child Task、Remove Task dependency | `depends_on`（開いている Task、または選んだ Task） | 実機確認済み（旧実装との比較テストあり） |
 | `create_task` / `backlog_task` / `task_create_flow`（QuickAdd の `add-task` / `add-backlog`） | `tasks` / Create Task、Create Backlog item（1 画面のフォーム） | `02-Task/YYYY/MM/` に新規 Task 1 件、Daily Note（なければ作る。通常 Task のみリンクを追加）、新しい Task の `depends_on` | 実装済み・旧 QuickAdd フローとの比較テストあり。**実機確認待ち** |
