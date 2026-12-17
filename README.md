@@ -107,6 +107,7 @@ npm test
 
 ## Tasks（Task の削除）
 - コマンド: 「Delete Task (move to trash)」。旧 `delete_task`（#241）と同じ確認（`DELETE` の入力）・同じ中止の条件・同じ Notice。開いている Task 1 件だけを、ローカルの `.trash`（システムのゴミ箱でも完全削除でもない）へ移す。他のノート・参照・Recurring の定義には触れない。
+- コマンド: 「Migrate Task dependency blocks (preview and confirm)」「Undo last Task dependency block migration」。既存の Task ノートの「Dependency」の節の、`dvjs` ブロック（`await dv.view("98-System/04-view/task_dependencies");`）だけを、`core-task-dependencies` ブロックに書き換える（`views` プラグインが必要）。対象は、`02-Task` の `type: task` のノートで、そのブロックがちょうど 1 つあるものだけ。先に件数と一覧を見せて確認を取り、書き込む直前にもう一度確かめる（確認のあとに編集されたノートはそのまま）。元のブロックの文字列を記録するので、取り消しコマンドで元どおりに戻せる（直近 5 回分）。書き込みは、ノート本文の `vault.process` と、取り消し用の記録（このプラグインの `data.json`）だけ。
 - 確認している間に、Task が編集された・別のノートに移った・消された・種類が変わった場合は、中止する（旧実装と同じ）。
 - `test/delete-task-parity.test.mjs` が、旧スクリプトと同じ Vault・同じ答え・同じ途中の変更で、結果・Notice・ゴミ箱に移されたノートの一致を 2 千通り以上で確認する。
 

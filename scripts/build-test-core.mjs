@@ -47,3 +47,4 @@ await esbuild.build({ ...common, entryPoints: ["plugins/views/src/github-status.
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/subscription-model.ts"], outfile: ".test-build/views-subscription.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/task-controls.ts"], outfile: ".test-build/views-task-controls.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/task-actions.ts"], outfile: ".test-build/views-task-actions.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/migrate-dependency-flow.ts"], outfile: ".test-build/tasks-migrate-dependency.mjs" });
