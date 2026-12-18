@@ -19,11 +19,13 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 BRAT は、同じタグを作り直しても更新を検出しません（実機で確認済み）。そのため、**プラグインごと・コミットごとのタグ**で入れ直す運用にしています。
 
 1. BRAT をインストールして有効化する。
-2. BRAT の設定で **Add Beta plugin with frozen version** を選び、リポジトリに `upiscium/obsidian-core-plugins`、版に `<プラグイン名>-<コミットSHAの先頭7桁>`（例: `doctor-1a2b3c4`）を指定する。
+2. BRAT の設定で **Add Beta plugin with frozen version** を選び、リポジトリに `upiscium/obsidian-core-plugins`、版に `<プラグイン名>-<版>-dev.<CI の実行番号>.g<コミットSHAの先頭7桁>`（例: `doctor-0.0.1-dev.52.g1a2b3c4`）を指定する。
 3. コミュニティプラグインで有効化する。
 4. 更新するときは、新しいタグを指定して、もう一度追加する。
 
 最新のタグは、GitHub Actions の実行の Summary（`BRAT: ... tag ...`）か、Releases 一覧で確認できます。
+
+タグに版を入れているのは、BRAT がタグ名から版を読み取って manifest の版を書き換えるため（`semver.coerce`）。2026-12-18 までのタグ（`<プラグイン名>-<SHA7桁>`）では、SHA の中の数字が版として表示されていた（例: `sync-16765df` → `16765.0.0`）。表示だけの問題で、新しいタグで入れ直せば直る。版を指定した追加（frozen version）では、BRAT は版の大小を比べずに上書きするので、大きな版数から戻すときも問題ない。
 安定版は `<プラグイン名>-v<版>`（例: `doctor-v0.1.0`）のタグを push すると作られます。
 
 BRAT の制約: 記録はリポジトリ単位で 1 つの frozen 版だけです。同じリポジトリから 2 つ目のプラグインを追加すると、BRAT の一覧の記録が上書きされます。導入済みのファイルは残ります（導入先のフォルダは `manifest.json` の `id` で決まります）。
@@ -33,7 +35,7 @@ BRAT の制約: 記録はリポジトリ単位で 1 つの frozen 版だけで�
 
 - **プラグイン ID `vaultsync`、`data.json`、`private/`、リモートの `.vaultsync/history/`、Nextcloud Bridge の ID は、変更しない。** 旧版から BRAT の版へ入れ替えても、設定・状態・履歴はそのまま使える。
 - ほかのプラグインとは別扱い: `packages/shared` を使わず、自前の `package.json`・テスト（vitest）・ビルド（第三者ライセンス通知の同梱）を持つ。ルートの `npm run build` / `npm test` には含めず、CI の `sync` ジョブ（Node 22 / 24）で、型検査・テスト・ビルドを行う。手元では `npm ci --prefix plugins/sync` のあと、`node esbuild.config.mjs sync` で `dist/sync` に出力する。
-- 配布: BRAT のタグは `sync-<コミットSHAの先頭7桁>`（他のプラグインと同じ）。AGPL の対応ソースは、このリポジトリの同じコミット。旧リポジトリの正式リリース手順（`plugins/sync/scripts/prepare-release.mjs` など）は、まだ新しい場所に合わせていない。
+- 配布: BRAT のタグは `sync-0.3.1-dev.<CI の実行番号>.g<コミットSHAの先頭7桁>`（他のプラグインと同じ形）。AGPL の対応ソースは、このリポジトリの同じコミット。旧リポジトリの正式リリース手順（`plugins/sync/scripts/prepare-release.mjs` など）は、まだ新しい場所に合わせていない。
 - 統合後の改良: ① 所要時間の計測（コマンド「同期の所要時間を表示」。実装済み）、② 履歴整理の軽量化、③ スマホでの進捗表示、の順に進める。
 
 ## Doctor（読み取り専用）

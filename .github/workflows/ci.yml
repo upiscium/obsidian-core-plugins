@@ -63,7 +63,9 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             ver="${GITHUB_REF_NAME#*-v}"
           else
-            ver="${base}-dev.${GITHUB_RUN_NUMBER}"
+            # BRAT reads the version from the release tag (semver.coerce) and writes it into the manifest,
+            # so the tag carries the real version: <plugin>-<base>-dev.<run>.g<sha7> (the "g" keeps the SHA a valid identifier).
+            ver="${base}-dev.${GITHUB_RUN_NUMBER}.g${GITHUB_SHA::7}"
           fi
           node -e "const f=process.argv[1]+'/manifest.json',m=JSON.parse(require('fs').readFileSync(f,'utf8')); m.version=process.argv[2]; require('fs').writeFileSync(f, JSON.stringify(m,null,2)+'\n')" "$out" "$ver"
           echo "VERSION=$ver" >> "$GITHUB_ENV"
@@ -73,14 +75,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/${{ matrix.plugin }}/* --title "$GITHUB_REF_NAME" --generate-notes
-      - name: Publish commit pre-release (<plugin>-<sha7>)
+      - name: Publish commit pre-release (<plugin>-<version>, e.g. sync-0.3.1-dev.48.g1a2b3c4)
         if: github.ref_type == 'branch'
         env:
           GH_TOKEN: ${{ github.token }}
           PLUGIN: ${{ matrix.plugin }}
         run: |
-          short="${GITHUB_SHA::7}"
-          tag="${PLUGIN}-${short}"
+          tag="${PLUGIN}-${VERSION}"
           # One immutable pre-release per plugin and commit. BRAT does not detect updates
           # for a re-created tag, so every commit gets its own tag.
           if ! gh release view "$tag" >/dev/null 2>&1; then
@@ -89,7 +90,7 @@ jobs:
               --notes "Dev build of ${PLUGIN} at commit $GITHUB_SHA (branch \`$GITHUB_REF_NAME\`). Version $VERSION."
           fi
           echo "### BRAT: repo \`upiscium/obsidian-core-plugins\`, tag \`$tag\` (version $VERSION)" >> "$GITHUB_STEP_SUMMARY"
-          # Keep only the newest 30 pre-releases per plugin.
-          gh release list --limit 300 --json tagName,isPrerelease,createdAt \
-            --jq "[.[]|select(.isPrerelease and (.tagName|test(\"^${PLUGIN}-[0-9a-f]{7}\$\")))]|sort_by(.createdAt)|reverse|.[30:]|.[].tagName" \
+          # Keep only the newest 30 pre-releases per plugin (both the current tags and the older <plugin>-<sha7> ones).
+          gh release list --limit 400 --json tagName,isPrerelease,createdAt \
+            --jq "[.[]|select(.isPrerelease and (.tagName|test(\"^${PLUGIN}-([0-9a-f]{7}|[0-9]+\\\\.[0-9]+\\\\.[0-9]+-dev\\\\..*)\$\")))]|sort_by(.createdAt)|reverse|.[30:]|.[].tagName" \
             | while read -r t; do gh release delete "$t" --cleanup-tag --yes; done
