@@ -12,6 +12,7 @@ ObsidianCore Plugin Series のソース置き場（設計: upiscium/ObsidianCore
 | `plugins/ledger` | `upiscium-core-ledger` | 勤務時間・支出・収入の入力（1 画面のフォーム）、勤務先と家計簿の設定、月次サマリー |
 | `plugins/views` | `upiscium-core-views` | 一覧・表の表示（Idea、Knowledge、AI 提案。Dataview 不要） |
 | `plugins/doctor-fix` | `upiscium-core-doctor-fix` | Doctor が検出した関連項目と家計簿の行の「安全な修正」（起動時に自動、元に戻せる） |
+| `plugins/sync` | `vaultsync`（旧 ObsidianCore-Sync。ID は変更しない） | WebDAV / Nextcloud Bridge による Vault の同期（Markdown の 3-way マージ、競合の解決、復元履歴）。**ほかのプラグインとは独立**（自前の依存・テスト・ビルド）。ライセンスは AGPL-3.0-or-later（`plugins/sync/LICENSE`） |
 | `plugins/doctor` | `upiscium-core-doctor` | Vault の読み取り専用の診断（Workspace / Project / Note / Task / Idea / Knowledge の構造と参照、Task の依存関係） |
 
 ## BRAT で開発ビルドを入れる・更新する
@@ -26,6 +27,14 @@ BRAT は、同じタグを作り直しても更新を検出しません（実機
 安定版は `<プラグイン名>-v<版>`（例: `doctor-v0.1.0`）のタグを push すると作られます。
 
 BRAT の制約: 記録はリポジトリ単位で 1 つの frozen 版だけです。同じリポジトリから 2 つ目のプラグインを追加すると、BRAT の一覧の記録が上書きされます。導入済みのファイルは残ります（導入先のフォルダは `manifest.json` の `id` で決まります）。
+
+## Sync（ObsidianCore-Sync の統合）
+旧リポジトリ `upiscium/ObsidianCore-Sync` を、コミット履歴ごと `plugins/sync` に取り込んだ（`git subtree`。旧リポジトリのタグは引き継がない）。
+
+- **プラグイン ID `vaultsync`、`data.json`、`private/`、リモートの `.vaultsync/history/`、Nextcloud Bridge の ID は、変更しない。** 旧版から BRAT の版へ入れ替えても、設定・状態・履歴はそのまま使える。
+- ほかのプラグインとは別扱い: `packages/shared` を使わず、自前の `package.json`・テスト（vitest）・ビルド（第三者ライセンス通知の同梱）を持つ。ルートの `npm run build` / `npm test` には含めず、CI の `sync` ジョブ（Node 22 / 24）で、型検査・テスト・ビルドを行う。手元では `npm ci --prefix plugins/sync` のあと、`node esbuild.config.mjs sync` で `dist/sync` に出力する。
+- 配布: BRAT のタグは `sync-<コミットSHAの先頭7桁>`（他のプラグインと同じ）。AGPL の対応ソースは、このリポジトリの同じコミット。旧リポジトリの正式リリース手順（`plugins/sync/scripts/prepare-release.mjs` など）は、まだ新しい場所に合わせていない。
+- 統合後に、履歴整理の軽量化とスマホでの進捗表示を進める（設計: `plugins/sync/docs/`）。
 
 ## Doctor（読み取り専用）
 - コマンド「Run Doctor (read-only)」で診断し、結果を一覧表示する（ノートへのリンク付き、先頭 300 件）。「Copy JSON」で全件を取得できる。

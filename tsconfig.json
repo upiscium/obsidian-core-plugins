@@ -3,11 +3,22 @@
     "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "node",
-    "lib": ["ES2020", "DOM"],
+    "lib": [
+      "ES2020",
+      "DOM"
+    ],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "importHelpers": true
   },
-  "include": ["plugins/*/src/**/*.ts", "packages/*/src/**/*.ts"]
+  "include": [
+    "plugins/*/src/**/*.ts",
+    "packages/*/src/**/*.ts"
+  ],
+  "exclude": [
+    "plugins/sync",
+    "node_modules",
+    "dist"
+  ]
 }
