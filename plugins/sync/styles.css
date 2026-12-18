@@ -293,3 +293,15 @@
     max-height: 18rem;
   }
 }
+
+.vaultsync-timing-run {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  padding: 0.6rem 0.75rem;
+  margin: 0.6rem 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}

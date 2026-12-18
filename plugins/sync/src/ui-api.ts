@@ -7,6 +7,7 @@ export interface VaultSyncHost {
   plugin: Plugin;
   settings: Settings;
   busy(): boolean;
+  timings(): import('./timing').TimingRun[];
   diagnostics(): DiagnosticSnapshot;
   automaticSyncError(): AutomaticErrorSnapshot | null;
   clearAutomaticSyncError(): void;

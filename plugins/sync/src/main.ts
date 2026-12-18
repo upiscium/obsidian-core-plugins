@@ -12,8 +12,9 @@ import { SyncEngine } from './engine';
 import { decode, encode, hash, message } from './bytes';
 import { ForegroundScheduler } from './scheduler';
 import { SyncStatus } from './sync-status';
+import { Timings, TimingSink, instrument, type TimingRun } from './timing';
 import { desktopPathGuard, guardedAdapter, mobilePathGuard, type PathGuard } from './path-guard';
-import { AutomaticErrorModal, ConflictListModal, DiagnosticsModal, HistoryModal, ReportModal, VaultSyncSettingTab } from './ui';
+import { AutomaticErrorModal, ConflictListModal, DiagnosticsModal, HistoryModal, ReportModal, TimingsModal, VaultSyncSettingTab } from './ui';
 import { AutomaticErrorJournal, type AutomaticErrorOptions, type AutomaticErrorPhase, type AutomaticErrorSnapshot } from './automatic-errors';
 import {
   buildDiagnostics, failedSync, summarizeConnectionCheck, summarizeSync,
@@ -33,6 +34,9 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
   private lastError = '';
   private guard: PathGuard | undefined;
   private lastSyncSummary: SyncDiagnosticSummary | null = null;
+  /** In memory only: the last few sync cycles' timings (operation names and numbers, nothing identifying). */
+  private readonly timingRuns: TimingRun[] = [];
+  private readonly timingSink = new TimingSink();
   private lastConnectionSummary: ConnectionDiagnosticSummary | null = null;
   private readonly automaticErrors = new AutomaticErrorJournal();
   private readonly syncStatus = new SyncStatus();
@@ -54,6 +58,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
     this.addCommand({ id: 'sync-now', name: '今すぐ同期', callback: () => { void this.manualSync(); } });
     this.addCommand({ id: 'show-conflicts', name: '競合一覧を表示', callback: () => new ConflictListModal(this).open() });
     this.addCommand({ id: 'show-history', name: '復元履歴を表示', callback: () => new HistoryModal(this).open() });
+    this.addCommand({ id: 'show-timings', name: '同期の所要時間を表示', callback: () => new TimingsModal(this).open() });
     this.addCommand({ id: 'show-diagnostics', name: '診断情報を表示', callback: () => new DiagnosticsModal(this).open() });
     this.addCommand({ id: 'show-automatic-error', name: '自動同期エラーを確認', callback: () => this.showAutomaticSyncError() });
     this.scheduler = new ForegroundScheduler(
@@ -81,6 +86,8 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
     this.automaticErrorModal = undefined;
   }
   busy(): boolean { return this.working; }
+  /** The last few sync cycles' timings, newest first. */
+  timings(): TimingRun[] { return [...this.timingRuns].reverse(); }
   automaticSyncError(): AutomaticErrorSnapshot | null { return this.automaticErrors.peek(); }
   clearAutomaticSyncError(): void {
     this.automaticErrors.clear();
@@ -170,13 +177,13 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
       const response = await requestUrl({ ...request, throw: false });
       return { status: response.status, headers: response.headers, body: response.arrayBuffer };
     };
-    const remote: RemoteStore = this.settings.transport === 'nextcloud-bridge'
+    const remote: RemoteStore = instrument(this.settings.transport === 'nextcloud-bridge'
       ? new NextcloudStore({ ...this.settings, vault: this.settings.vaultPath, maxBytes }, http)
-      : new WebDavStore({ ...this.settings, maxBytes }, http);
+      : new WebDavStore({ ...this.settings, maxBytes }, http), 'remote', this.timingSink);
     const policy = new ScopePolicy({ ...this.settings, configDir: this.app.vault.configDir, pluginId: this.manifest.id });
-    const store = new PersistentStore(guardedAdapter(this.app.vault.adapter, guard), directory);
+    const store = instrument(new PersistentStore(guardedAdapter(this.app.vault.adapter, guard), directory), 'store', this.timingSink);
     const recovery = new Recovery(store, remote, this.settings.historyDays, this.settings.historyMiB * 1024 * 1024);
-    const local = new ObsidianLocal(this.app.vault, policy, maxBytes, guard, (path, disk) => {
+    const local = instrument(new ObsidianLocal(this.app.vault, policy, maxBytes, guard, (path, disk) => {
       if (!path.toLowerCase().endsWith('.md')) return;
       for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
         const view = leaf.view;
@@ -186,7 +193,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
           throw new EditorDeferredError();
         }
       }
-    });
+    }), 'local', this.timingSink);
     const engine = new SyncEngine(local, remote, store, recovery, {
       endpoint, policy, maxBytes, configDir: this.app.vault.configDir,
       continueSync: () => !this.unloaded && document.visibilityState === 'visible',
@@ -246,21 +253,26 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
       this.updateStatus();
       const started = Date.now();
       const errorToken = this.automaticErrors.begin();
+      const timings = new Timings();
+      this.timingSink.current = timings;
       let phase: AutomaticErrorPhase = 'context';
+      let timedOutcome: TimingRun['outcome'] = 'failed';
       let pruneErrorIndex: number | undefined;
       let report: SyncReport;
       try {
         try {
-          const context = await this.getContext();
+          const context = await timings.measure('phase.context', () => this.getContext());
+          context.recovery.timings = timings;
           phase = 'engine';
-          report = await context.engine.sync(progress => {
+          report = await timings.measure('phase.engine', () => context.engine.sync(progress => {
             if (!this.unloaded && this.syncStatus.progress(statusToken, progress)) this.updateStatus();
-          });
+            timings.note('files.total', progress.total);
+          }));
           if (!this.unloaded) {
             phase = 'recovery-prune';
             this.syncStatus.pruning(statusToken);
             this.updateStatus();
-            try { await context.recovery.prune(); }
+            try { await timings.measure('phase.prune', () => context.recovery.prune()); }
             catch (error) {
               pruneErrorIndex = report.errors.length;
               report.errors.push({ path: '[復元履歴の整理]', message: message(error) });
@@ -268,6 +280,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
             this.lastSyncSummary = summarizeSync(report, Date.now() - started, source);
             this.automaticErrors.recordReport(errorToken, source, report, this.automaticErrorOptions(started, pruneErrorIndex));
             this.syncStatus.recordReport(statusToken, source, report);
+            timedOutcome = 'completed';
           }
         } catch (error) {
           if (!this.unloaded) {
@@ -285,6 +298,11 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
         return report;
       } finally {
         this.syncStatus.end(statusToken);
+        this.timingSink.current = null;
+        if (this.context) this.context.recovery.timings = null;
+        const snapshot = timings.snapshot();
+        this.timingRuns.push({ startedAt: started, source: source === 'automatic' ? 'automatic' : 'manual', totalMs: Math.round(Date.now() - started), outcome: timedOutcome, ...snapshot });
+        if (this.timingRuns.length > 10) this.timingRuns.shift();
       }
     });
   }

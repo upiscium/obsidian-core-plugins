@@ -34,7 +34,7 @@ BRAT の制約: 記録はリポジトリ単位で 1 つの frozen 版だけで�
 - **プラグイン ID `vaultsync`、`data.json`、`private/`、リモートの `.vaultsync/history/`、Nextcloud Bridge の ID は、変更しない。** 旧版から BRAT の版へ入れ替えても、設定・状態・履歴はそのまま使える。
 - ほかのプラグインとは別扱い: `packages/shared` を使わず、自前の `package.json`・テスト（vitest）・ビルド（第三者ライセンス通知の同梱）を持つ。ルートの `npm run build` / `npm test` には含めず、CI の `sync` ジョブ（Node 22 / 24）で、型検査・テスト・ビルドを行う。手元では `npm ci --prefix plugins/sync` のあと、`node esbuild.config.mjs sync` で `dist/sync` に出力する。
 - 配布: BRAT のタグは `sync-<コミットSHAの先頭7桁>`（他のプラグインと同じ）。AGPL の対応ソースは、このリポジトリの同じコミット。旧リポジトリの正式リリース手順（`plugins/sync/scripts/prepare-release.mjs` など）は、まだ新しい場所に合わせていない。
-- 統合後に、履歴整理の軽量化とスマホでの進捗表示を進める（設計: `plugins/sync/docs/`）。
+- 統合後の改良: ① 所要時間の計測（コマンド「同期の所要時間を表示」。実装済み）、② 履歴整理の軽量化、③ スマホでの進捗表示、の順に進める。
 
 ## Doctor（読み取り専用）
 - コマンド「Run Doctor (read-only)」で診断し、結果を一覧表示する（ノートへのリンク付き、先頭 300 件）。「Copy JSON」で全件を取得できる。

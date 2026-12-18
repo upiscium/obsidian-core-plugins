@@ -1,8 +1,11 @@
 import type { HistoryEntry, RecoveryStore, RemoteStore } from './contracts';
 import { decode, encode, equal, hash } from './bytes';
 import { PersistentStore, validateHistory } from './persistence';
+import type { Timings } from './timing';
 
 export class Recovery implements RecoveryStore {
+  /** Set for the duration of one sync so that the time spent pruning can be seen; never affects what is pruned. */
+  timings: Timings | null = null;
   constructor(readonly store: PersistentStore, readonly remote: RemoteStore, readonly days: number, readonly quotaBytes: number) {}
   private binaryPath(entry: HistoryEntry): string { return `.vaultsync/history/${entry.id}.bin`; }
   async backup(path: string, data: Uint8Array, reason: string, protectedCopy = false): Promise<void> {
@@ -72,8 +75,13 @@ export class Recovery implements RecoveryStore {
   }
   async prune(): Promise<void> {
     // Remote quota is shared across devices; local quota applies to this device's history only.
-    const remoteEntries = await this.remoteHistory();
-    for (const entry of this.expired(remoteEntries)) {
+    const timings = this.timings;
+    const remoteEntries = timings ? await timings.measure('prune.listing', () => this.remoteHistory()) : await this.remoteHistory();
+    const expired = this.expired(remoteEntries);
+    timings?.note('history.remote', remoteEntries.length);
+    timings?.note('history.expired', expired.length);
+    const deleteStarted = performance.now();
+    for (const entry of expired) {
       const current = await this.remote.read(entry.remotePath);
       if (!current) continue;
       const fresh = this.parse(current.data, entry.remotePath);
@@ -84,9 +92,13 @@ export class Recovery implements RecoveryStore {
       await this.remote.delete(entry.remotePath, current.etag);
       if (binary) await this.remote.delete(this.binaryPath(entry), binary.etag);
     }
+    timings?.add('prune.delete', performance.now() - deleteStarted);
+    const localStarted = performance.now();
     const removed = new Set(this.expired(this.store.state.history).map(entry => entry.id));
     this.store.state.history = this.store.state.history.filter(entry => !removed.has(entry.id));
+    timings?.note('history.local', this.store.state.history.length);
     await this.store.save(this.store.state);
     await this.store.collectGarbage();
+    timings?.add('prune.local', performance.now() - localStarted);
   }
 }

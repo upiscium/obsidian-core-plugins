@@ -3,6 +3,7 @@ import type { Conflict, HistoryEntry, MergeHunk, MergeResult, SyncReport } from 
 import type { VaultSyncHost } from './ui-api';
 import type { Settings } from './settings';
 import { mergeMarkdown } from './merge';
+import { formatTimingRun } from './timing';
 
 const HISTORY_PAGE_SIZE = 100;
 const BINARY_PREVIEW_BYTES = 256;
@@ -1039,6 +1040,7 @@ export class ReportModal extends Modal {
     this.renderReportList(root, 'エラー', this.report.errors.map((item) => `${item.path}: ${item.message}`));
     this.renderReportList(root, 'スキップ', this.report.skipped);
     this.renderReportList(root, '保留（編集中）', this.report.deferred ?? []);
+    actionButton(root, '所要時間を見る', () => { new TimingsModal(this.host).open(); });
   }
 
   private renderReportList(parent: Node, heading: string, values: string[]): void {
@@ -1051,5 +1053,35 @@ export class ReportModal extends Modal {
     const list = element('ul', box, 'vaultsync-report-list');
     for (const value of shown) text(list, value, 'li', 'vaultsync-report-item');
     if (values.length > shown.length) text(box, `ほか ${values.length - shown.length} 件（表示は先頭 ${HISTORY_PAGE_SIZE} 件）`, 'p', 'vaultsync-meta');
+  }
+}
+
+/** Where the time of the last few sync cycles went. Operation names and numbers only (nothing identifying), kept in memory. */
+export class TimingsModal extends Modal {
+  constructor(private readonly host: VaultSyncHost) {
+    super(host.plugin.app);
+  }
+
+  onOpen(): void {
+    this.modalEl.addClass('vaultsync-modal', 'vaultsync-timings-modal');
+    this.setTitle('同期の所要時間');
+    this.contentEl.replaceChildren();
+    const root = element('div', this.contentEl, 'vaultsync-modal-content');
+    const runs = this.host.timings();
+    text(root, '直近の同期（最大 10 回、新しい順）の所要時間です。端末の中だけに保持し、再起動すると消えます。ファイル名や接続先は含みません。', 'p', 'vaultsync-meta');
+    if (runs.length === 0) {
+      text(root, 'まだ同期していません。「今すぐ同期」を実行してから、もう一度開いてください。', 'p', 'vaultsync-empty');
+      return;
+    }
+    const all = runs.map(formatTimingRun).join('\n\n');
+    actionButton(root, 'すべてコピー', async () => {
+      await navigator.clipboard.writeText(all);
+      notify('所要時間をコピーしました。');
+    });
+    for (const run of runs) text(root, formatTimingRun(run), 'pre', 'vaultsync-timing-run');
+  }
+
+  onClose(): void {
+    this.contentEl.replaceChildren();
   }
 }
