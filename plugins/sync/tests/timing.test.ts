@@ -122,7 +122,7 @@ describe('Recovery.prune timings', () => {
 
   it('works the same without timings', async () => {
     const { recovery } = await setup(2);
-    await expect(recovery.prune()).resolves.toBeUndefined();
+    await expect(recovery.prune()).resolves.toBe(true);
     expect(recovery.store.state.history).toHaveLength(2);
   });
 });

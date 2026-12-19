@@ -16,6 +16,8 @@ export type HttpClient = (request: {
 
 const MAX_INVENTORY_RESOURCES = 50_000;
 const MAX_INVENTORY_DIRECTORIES = 10_000;
+/** Directories listed at the same time (one PROPFIND Depth: 1 each). The result and every check are the same as one at a time. */
+const LIST_CONCURRENCY = 6;
 const MAX_MULTISTATUS_BYTES = 16 * 1024 * 1024;
 const MAX_PROBE_DIRECTORY_ATTEMPTS = 8;
 const MAX_PATH_SEGMENTS = 256;
@@ -297,20 +299,26 @@ export class WebDavStore implements RemoteStore {
     let resourceCount = 0;
 
     while (queuedDirectories.length > 0) {
-      const directory = queuedDirectories.shift();
-      if (!directory) throw new Error('Internal WebDAV inventory queue error.');
-      const directoryKey = JSON.stringify(directory);
-      if (visitedDirectories.has(directoryKey)) {
-        throw new UnsafeServerError('The WebDAV inventory contains a directory cycle.');
+      // A few directories are requested together; their responses are then checked one by one, in queue order.
+      const batch = queuedDirectories.splice(0, LIST_CONCURRENCY);
+      for (const directory of batch) {
+        const directoryKey = JSON.stringify(directory);
+        if (visitedDirectories.has(directoryKey)) {
+          throw new UnsafeServerError('The WebDAV inventory contains a directory cycle.');
+        }
+        visitedDirectories.add(directoryKey);
+        if (visitedDirectories.size > MAX_INVENTORY_DIRECTORIES) {
+          throw new UnsafeServerError('The WebDAV inventory exceeds the directory limit.');
+        }
       }
-      visitedDirectories.add(directoryKey);
-      if (visitedDirectories.size > MAX_INVENTORY_DIRECTORIES) {
-        throw new UnsafeServerError('The WebDAV inventory exceeds the directory limit.');
-      }
+      const responses = await Promise.all(batch.map(directory =>
+        this.propfind(this.directoryUrl(directory), '1', recoveryInventory && JSON.stringify(directory) === startingKey)));
 
-      const requestUrl = this.directoryUrl(directory);
+      for (let batchIndex = 0; batchIndex < batch.length; batchIndex++) {
+      const directory = batch[batchIndex]!;
+      const directoryKey = JSON.stringify(directory);
       const isStartingDirectory = directoryKey === startingKey;
-      const resources = await this.propfind(requestUrl, '1', recoveryInventory && isStartingDirectory);
+      const resources = responses[batchIndex]!;
       if (resources === null) {
         if (recoveryInventory && isStartingDirectory) return [];
         throw new Error('The WebDAV inventory directory was not found.');
@@ -356,6 +364,7 @@ export class WebDavStore implements RemoteStore {
 
       if (selfCount !== 1) {
         throw new UnsafeServerError('A WebDAV Depth: 1 response did not contain exactly one collection response for the requested directory.');
+      }
       }
     }
     return entries.sort((left, right) => left.path.localeCompare(right.path));

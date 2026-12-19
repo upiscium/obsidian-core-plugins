@@ -252,6 +252,35 @@ describe('WebDavStore', () => {
     expect(server.requests.some((request) => request.url.includes('%E8%B3%87%E6%96%99'))).toBe(true);
   });
 
+  it('lists several directories at a time (at most 6) and returns the same complete inventory', async () => {
+    const server = new FakeDav();
+    const expected: { path: string; size: number; etag: string }[] = [];
+    for (let i = 0; i < 20; i++) {
+      const dir = `d${String(i).padStart(2, '0')}`;
+      server.directories.add(dir); server.directoryEtags.set(dir, `"dir-${i}"`);
+      server.directories.add(`${dir}/sub`); server.directoryEtags.set(`${dir}/sub`, `"sub-${i}"`);
+      server.files.set(`${dir}/sub/n.md`, { data: bytes('x'), etag: `"f-${i}"` });
+      expected.push({ path: `${dir}/sub/n.md`, size: 1, etag: `"f-${i}"` });
+    }
+    let inFlight = 0, most = 0;
+    const slow: HttpClient = async request => {
+      inFlight++; most = Math.max(most, inFlight);
+      await new Promise(resolve => setTimeout(resolve, 2));
+      try { return await server.client(request); } finally { inFlight--; }
+    };
+    const store = new WebDavStore({ url: ROOT, username: 'user', password: 'password', maxBytes: 1024 }, slow);
+    await expect(store.list()).resolves.toEqual(expected.sort((a, b) => a.path.localeCompare(b.path)));
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(6);
+    expect(server.requests.filter(r => r.method === 'PROPFIND')).toHaveLength(41);
+  });
+
+  it('a failing directory still fails the whole inventory when listed together with others', async () => {
+    const server = new FakeDav({ customStatus: (method, path) => method === 'PROPFIND' && path === 'd3' ? 503 : undefined });
+    for (let i = 0; i < 8; i++) { server.directories.add(`d${i}`); server.directoryEtags.set(`d${i}`, `"dir-${i}"`); }
+    await expect(makeStore(server).list()).rejects.toThrow();
+  });
+
   it('supports encoded # filenames and the reserved recovery-history inventory only', async () => {
     const server = new FakeDav();
     server.directories.add('.vaultsync/history');

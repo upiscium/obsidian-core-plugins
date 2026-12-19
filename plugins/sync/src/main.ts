@@ -58,6 +58,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
     this.addCommand({ id: 'sync-now', name: '今すぐ同期', callback: () => { void this.manualSync(); } });
     this.addCommand({ id: 'show-conflicts', name: '競合一覧を表示', callback: () => new ConflictListModal(this).open() });
     this.addCommand({ id: 'show-history', name: '復元履歴を表示', callback: () => new HistoryModal(this).open() });
+    this.addCommand({ id: 'prune-history-now', name: '復元履歴を今すぐ整理', callback: () => { void this.pruneHistoryNow(); } });
     this.addCommand({ id: 'show-timings', name: '同期の所要時間を表示', callback: () => new TimingsModal(this).open() });
     this.addCommand({ id: 'show-diagnostics', name: '診断情報を表示', callback: () => new DiagnosticsModal(this).open() });
     this.addCommand({ id: 'show-automatic-error', name: '自動同期エラーを確認', callback: () => this.showAutomaticSyncError() });
@@ -274,6 +275,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
             this.updateStatus();
             try { await timings.measure('phase.prune', () => context.recovery.prune()); }
             catch (error) {
+              timings.note('prune.failed', 1);
               pruneErrorIndex = report.errors.length;
               report.errors.push({ path: '[復元履歴の整理]', message: message(error) });
             }
@@ -305,6 +307,16 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
         if (this.timingRuns.length > 10) this.timingRuns.shift();
       }
     });
+  }
+  /** The pruning normally runs at most once an hour after a sync; this runs it now. */
+  private async pruneHistoryNow(): Promise<void> {
+    try {
+      await this.operation(async () => {
+        const context = await this.getContext();
+        await context.recovery.prune(true);
+      });
+      this.notifyOnce('復元履歴を整理しました。');
+    } catch (error) { this.notifyOnce(`復元履歴の整理に失敗しました: ${message(error)}`); }
   }
   private async manualSync(): Promise<void> {
     try { new ReportModal(this, await this.syncNow()).open(); } catch (error) { this.notifyOnce(message(error)); }
