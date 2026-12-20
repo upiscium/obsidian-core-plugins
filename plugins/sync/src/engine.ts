@@ -134,7 +134,7 @@ export class SyncEngine {
           try {
             if ((sizes.get(path) ?? 0) > this.options.maxBytes) { report.skipped.push(path); continue; }
             if (Object.hasOwn(this.state.conflicts, path)) { report.conflicts.push(path); continue; }
-            await this.reconcile(path, listedRemote.get(path)?.etag, report);
+            await this.reconcile(path, listedRemote.get(path)?.etag, report, listedRemote.has(path));
           } catch (error) {
             if (error instanceof EditorDeferredError) deferred.push(path);
             else report.errors.push({ path, message: message(error) });
@@ -171,14 +171,28 @@ export class SyncEngine {
     }
   }
 
-  private async reconcile(path: string, advertised: string | undefined, report: SyncReport): Promise<void> {
+  private async reconcile(path: string, advertised: string | undefined, report: SyncReport, listedOnServer = true): Promise<void> {
+    const pending = Object.hasOwn(this.state.pending, path);
+    const ref = this.state.bases[path];
+    // A file already deleted on both sides (recorded base: none, no recorded server version) that the complete server
+    // inventory still shows absent: when the device has no file either, nothing changed, so the server is not asked
+    // again. Any other case (a file appeared on either side, a pending write, a recorded version) takes the full path.
+    if (!pending && !listedOnServer && ref === null && Object.hasOwn(this.state.bases, path) && (this.state.validators![path] ?? null) === null) {
+      const local = await this.local.read(path);
+      if (local === null) { await this.recovery.release?.(path); return; }
+      return this.reconcileWith(path, advertised, report, local);
+    }
+    return this.reconcileWith(path, advertised, report, undefined);
+  }
+
+  private async reconcileWith(path: string, advertised: string | undefined, report: SyncReport, readLocal: Uint8Array | null | undefined): Promise<void> {
     const pending = Object.hasOwn(this.state.pending, path);
     const ref = this.state.bases[path];
     const knownRemote = !pending && ref != null && advertised !== undefined && !advertised.startsWith('W/') && advertised === this.state.validators![path] &&
       (!advertised.startsWith('sha256:') || advertised === `sha256:${ref.hash}`);
-    let prefetchedLocal: Uint8Array | null | undefined;
+    let prefetchedLocal: Uint8Array | null | undefined = readLocal;
     if (knownRemote) {
-      prefetchedLocal = await this.local.read(path);
+      prefetchedLocal ??= await this.local.read(path);
       if (prefetchedLocal !== null && prefetchedLocal.byteLength === ref.size && await hash(prefetchedLocal) === ref.hash) {
         // Only a no-op: current local bytes prove the stored content identity.
         // Never trust local mtime/size alone, or skip a required merge/recovery base.
