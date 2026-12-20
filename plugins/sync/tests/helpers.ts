@@ -58,12 +58,16 @@ export class MemoryLocalStore implements LocalStore {
   beforeRead?: (path: string) => void | Promise<void>;
   beforeWrite?: (path: string, data: Uint8Array | null, expected: Uint8Array | null) => void | Promise<void>;
 
-  seed(path: string, data: Uint8Array): void {
+  /** Optional modified times (ms); listed only when set, so tests that do not use them see the old inventory. */
+  readonly mtimes = new Map<string, number>();
+  seed(path: string, data: Uint8Array, mtime?: number): void {
     this.files.set(path, copyBytes(data));
+    if (mtime !== undefined) this.mtimes.set(path, mtime);
   }
 
   remove(path: string): void {
     this.files.delete(path);
+    this.mtimes.delete(path);
   }
 
   async list(): Promise<Entry[]> {
@@ -71,7 +75,7 @@ export class MemoryLocalStore implements LocalStore {
     await this.beforeList?.();
     if (this.listError) throw this.listError;
     return [...this.files.entries()]
-      .map(([path, data]) => ({ path, size: data.byteLength }))
+      .map(([path, data]) => ({ path, size: data.byteLength, ...(this.mtimes.has(path) ? { mtime: this.mtimes.get(path)! } : {}) }))
       .sort((left, right) => left.path.localeCompare(right.path));
   }
 
@@ -289,6 +293,8 @@ export type EngineFixtureOptions = {
   configDir?: string;
   maxBytes?: number;
   continueSync?: EngineOptions['continueSync'];
+  stamps?: EngineOptions['stamps'];
+  now?: EngineOptions['now'];
   local?: MemoryLocalStore;
   remote?: MemoryRemoteStore;
   store?: MemoryStateStore;
@@ -312,6 +318,8 @@ export function makeEngine(options: EngineFixtureOptions = {}): EngineFixture {
     maxBytes: options.maxBytes ?? 1024 * 1024,
     configDir,
     continueSync: options.continueSync,
+    stamps: options.stamps,
+    now: options.now,
   });
   return { engine, local, remote, store, recovery };
 }

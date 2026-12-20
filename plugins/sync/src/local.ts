@@ -32,7 +32,7 @@ export class ObsidianLocal implements LocalStore {
         if (!this.policy.includes(file)) continue;
         const stat = await this.adapter.stat(file);
         if (!stat || stat.type !== 'file') throw new Error('一覧取得中にローカルファイルが変化しました。再試行してください。');
-        entries.push({ path: file, size: stat.size });
+        entries.push({ path: file, size: stat.size, ...(Number.isFinite(stat.mtime) && stat.mtime > 0 ? { mtime: stat.mtime } : {}) });
         if (entries.length > 50000) throw new Error('ファイル数が初版の上限（50,000）を超えています。');
       }
       queue.push(...listed.folders.filter(folder => this.policy.traverses(folder)));

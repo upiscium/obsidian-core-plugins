@@ -227,6 +227,18 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
     const engine = new SyncEngine(local, remote, store, recovery, {
       endpoint, policy, maxBytes, configDir: this.app.vault.configDir,
       continueSync: () => !this.unloaded && document.visibilityState === 'visible',
+      // Device-local record that lets unchanged device files skip being re-read (see LocalStamps); advisory only.
+      stamps: {
+        load: async () => {
+          const path = `${directory}/local-stamps.json`;
+          return (await store.adapter.exists(path)) ? JSON.parse(await store.adapter.read(path)) : null;
+        },
+        save: async stamps => { await store.adapter.write(`${directory}/local-stamps.json`, JSON.stringify(stamps)); },
+      },
+      onSkippedReads: (count, fullCheck) => {
+        this.timingSink.current?.note('local.skipped', count);
+        this.timingSink.current?.note('local.fullCheck', fullCheck ? 1 : 0);
+      },
     });
     await engine.initialize();
     return this.context = { engine, recovery, remote, store };

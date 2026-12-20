@@ -7,12 +7,35 @@ import { decode, encode, equal, hash, message } from './bytes';
 import { mergeMarkdown } from './merge';
 import { assertPortablePaths, ScopePolicy, validatePath } from './policy';
 
+/** Device-local, advisory: the size, modified time and content hash a device file had when its bytes were last read and
+ * found equal to the recorded base. A file whose current size and time still match, with the server unchanged, is a
+ * no-op without reading it again. All files are read and hashed at least once a day (FULL_CHECK_MS), when this record is
+ * missing or damaged, and a file modified within RACY_MS of being read is never recorded (a same-time rewrite). */
+export interface LocalStamps { fullCheckAt: number | null; files: Record<string, { size: number; mtime: number; hash: string }> }
+export interface StampStore { load(): Promise<LocalStamps | null>; save(stamps: LocalStamps): Promise<void> }
+export const FULL_CHECK_MS = 24 * 60 * 60 * 1000;
+const RACY_MS = 2000;
+
 export interface EngineOptions {
   endpoint: string;
   policy: ScopePolicy;
   maxBytes: number;
   configDir: string;
   continueSync?: () => boolean;
+  stamps?: StampStore;
+  now?: () => number;
+  /** How many device files were taken as unchanged without reading them (for the timings screen). */
+  onSkippedReads?: (count: number, fullCheck: boolean) => void;
+}
+
+interface Pass { local: Map<string, Entry>; previous: LocalStamps['files']; next: LocalStamps['files']; full: boolean; skipped: number; now: number }
+function validStamps(value: LocalStamps | null): LocalStamps | null {
+  if (!value || typeof value !== 'object' || typeof value.files !== 'object' || value.files === null) return null;
+  const files: LocalStamps['files'] = Object.create(null);
+  for (const [path, s] of Object.entries(value.files)) {
+    if (s && Number.isSafeInteger(s.size) && Number.isFinite(s.mtime) && typeof s.hash === 'string' && /^[a-f0-9]{64}$/.test(s.hash)) files[path] = { size: s.size, mtime: s.mtime, hash: s.hash };
+  }
+  return { fullCheckAt: Number.isFinite(value.fullCheckAt) ? value.fullCheckAt : null, files };
 }
 
 /** One engine instance per configured vault; all sync, resolution and restore operations share its lock. */
@@ -20,6 +43,7 @@ export class SyncEngine {
   busy = false;
   private verified = false;
   state!: SyncState;
+  private pass: Pass | null = null;
   constructor(
     readonly local: LocalStore,
     readonly remote: RemoteStore,
@@ -71,6 +95,11 @@ export class SyncEngine {
       assertPortablePaths(paths);
       const sizes = new Map<string, number>();
       const localSizes = new Map(localEntries.map(entry => [entry.path, entry.size]));
+      const now = this.options.now?.() ?? Date.now();
+      let loaded: LocalStamps | null = null;
+      try { loaded = validStamps((await this.options.stamps?.load()) ?? null); } catch { loaded = null; }
+      const full = !loaded || loaded.fullCheckAt === null || now < loaded.fullCheckAt || now - loaded.fullCheckAt >= FULL_CHECK_MS;
+      this.pass = { local: new Map(localEntries.map(entry => [entry.path, entry])), previous: full ? Object.create(null) : loaded!.files, next: Object.create(null), full, skipped: 0, now };
       const listedRemote = new Map(remoteEntries.map(entry => [entry.path, entry]));
       for (const entry of [...localEntries, ...remoteEntries]) sizes.set(entry.path, Math.max(entry.size, sizes.get(entry.path) ?? 0));
       const cursor = this.state.scanCursor;
@@ -157,6 +186,15 @@ export class SyncEngine {
         delete this.state.scanCursor;
         await this.store.save(this.state);
       }
+      const pass = this.pass;
+      this.pass = null;
+      if (pass && this.options.stamps) {
+        // An interrupted pass keeps what it did not reach; a complete pass keeps only what it confirmed.
+        const files = interrupted ? Object.assign(Object.create(null), pass.previous, pass.next) : pass.next;
+        const fullCheckAt = pass.full && !interrupted ? pass.now : (loaded?.fullCheckAt ?? null);
+        try { await this.options.stamps.save({ fullCheckAt, files }); } catch { /* advisory */ }
+      }
+      if (pass) this.options.onSkippedReads?.(pass.skipped, pass.full);
       report.finishedAt = Date.now();
       return report;
     });
@@ -192,8 +230,22 @@ export class SyncEngine {
       (!advertised.startsWith('sha256:') || advertised === `sha256:${ref.hash}`);
     let prefetchedLocal: Uint8Array | null | undefined = readLocal;
     if (knownRemote) {
+      const pass = this.pass;
+      const listed = pass?.local.get(path);
+      const stamp = pass?.previous[path];
+      if (pass && prefetchedLocal === undefined && listed?.mtime !== undefined && stamp && stamp.hash === ref.hash && stamp.size === ref.size &&
+          stamp.size === listed.size && stamp.mtime === listed.mtime) {
+        // Server unchanged (validator) and device file unchanged since its bytes were last proven equal to this base.
+        pass.next[path] = stamp;
+        pass.skipped++;
+        await this.recovery.release?.(path);
+        return;
+      }
       prefetchedLocal ??= await this.local.read(path);
       if (prefetchedLocal !== null && prefetchedLocal.byteLength === ref.size && await hash(prefetchedLocal) === ref.hash) {
+        if (pass && listed?.mtime !== undefined && listed.size === ref.size && pass.now - listed.mtime > RACY_MS) {
+          pass.next[path] = { size: listed.size, mtime: listed.mtime, hash: ref.hash };
+        }
         // Only a no-op: current local bytes prove the stored content identity.
         // Never trust local mtime/size alone, or skip a required merge/recovery base.
         await this.recovery.release?.(path);

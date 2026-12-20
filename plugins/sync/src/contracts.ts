@@ -1,5 +1,6 @@
 /** All paths are vault-relative POSIX paths. Null means confirmed absence, never a network error. */
-export interface Entry { path: string; size: number; etag?: string }
+/** `mtime` (ms) is given for device files only; it never decides anything by itself (see LocalStamps). */
+export interface Entry { path: string; size: number; etag?: string; mtime?: number }
 /** `etag` is the historical field name: an opaque DAV tag or bridge SHA-256 version. */
 export interface RemoteFile { data: Uint8Array; etag: string }
 export class EditorDeferredError extends Error {

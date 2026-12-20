@@ -93,6 +93,8 @@ const LABELS: Record<string, string> = {
 const NOTE_LABELS: Record<string, string> = {
   'history.remote': '履歴の件数（サーバー）', 'history.expired': 'うち期限切れ', 'history.local': '履歴の件数（端末）', 'files.total': '同期対象のファイル数',
   'history.cached': '履歴メタデータ: 端末のキャッシュを使用', 'history.fetched': '履歴メタデータ: サーバーから取得',
+  'local.skipped': '端末: 変更なしとして読み込みを省いたファイル',
+  'local.fullCheck': '端末: 全ファイルを読んで確認した回（1 日 1 回）',
   'prune.skipped': '履歴整理: 前回から 1 時間以内のため省略', 'prune.failed': '履歴整理: 失敗（同期レポートのエラーを参照）',
 };
 export const timingLabel = (name: string): string => LABELS[name] ?? name;
