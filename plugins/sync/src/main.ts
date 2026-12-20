@@ -13,6 +13,8 @@ import { decode, encode, hash, message } from './bytes';
 import { ForegroundScheduler } from './scheduler';
 import { SyncStatus } from './sync-status';
 import { Timings, TimingSink, instrument, type TimingRun } from './timing';
+import { describeStatus, type StatusSnapshot } from './status-text';
+import { STATUS_VIEW, SyncStatusView } from './status-view';
 import { desktopPathGuard, guardedAdapter, mobilePathGuard, type PathGuard } from './path-guard';
 import { AutomaticErrorModal, ConflictListModal, DiagnosticsModal, HistoryModal, ReportModal, TimingsModal, VaultSyncSettingTab } from './ui';
 import { AutomaticErrorJournal, type AutomaticErrorOptions, type AutomaticErrorPhase, type AutomaticErrorSnapshot } from './automatic-errors';
@@ -37,6 +39,9 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
   /** In memory only: the last few sync cycles' timings (operation names and numbers, nothing identifying). */
   private readonly timingRuns: TimingRun[] = [];
   private readonly timingSink = new TimingSink();
+  private attemptStartedAt: number | null = null;
+  private lastSyncAt: number | null = null;
+  private readonly statusListeners = new Set<() => void>();
   private lastConnectionSummary: ConnectionDiagnosticSummary | null = null;
   private readonly automaticErrors = new AutomaticErrorJournal();
   private readonly syncStatus = new SyncStatus();
@@ -55,6 +60,9 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
     this.status.setText(`${this.manifest.name}: 待機`);
     this.addSettingTab(new VaultSyncSettingTab(this));
     this.addRibbonIcon('refresh-cw', `${this.manifest.name}: 手動同期`, () => { void this.manualSync(); });
+    this.registerView(STATUS_VIEW, leaf => new SyncStatusView(leaf, this));
+    this.addRibbonIcon('activity', `${this.manifest.name}: 同期の状況`, () => { void this.openStatusView(); });
+    this.addCommand({ id: 'show-status', name: '同期の状況を表示', callback: () => { void this.openStatusView(); } });
     this.addCommand({ id: 'sync-now', name: '今すぐ同期', callback: () => { void this.manualSync(); } });
     this.addCommand({ id: 'show-conflicts', name: '競合一覧を表示', callback: () => new ConflictListModal(this).open() });
     this.addCommand({ id: 'show-history', name: '復元履歴を表示', callback: () => new HistoryModal(this).open() });
@@ -87,6 +95,26 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
     this.automaticErrorModal = undefined;
   }
   busy(): boolean { return this.working; }
+  /** For the status screen and the manual-sync notice. Counts and times only. */
+  statusSnapshot(): StatusSnapshot {
+    const s = this.syncStatus.snapshot();
+    const last = this.lastSyncSummary;
+    return {
+      working: this.working, phase: s.phase, processed: s.processed, total: s.total, startedAt: s.phase ? this.attemptStartedAt : null,
+      automatic: this.settings.automatic && Boolean(this.settings.url), intervalSeconds: this.settings.intervalSeconds,
+      automaticFailure: s.automaticFailure, conflicts: this.working ? 0 : Object.keys(this.context?.engine.state.conflicts ?? {}).length,
+      last: last && this.lastSyncAt !== null ? { at: this.lastSyncAt, durationMs: last.durationMs, source: last.source, outcome: last.outcome,
+        changed: last.changed, conflicts: last.conflicts, errors: last.errors, skipped: last.skipped, deferred: last.deferred } : null,
+    };
+  }
+  onStatusChange(listener: () => void): () => void { this.statusListeners.add(listener); return () => { this.statusListeners.delete(listener); }; }
+  startManualSync(): void { void this.manualSync(); }
+  private async openStatusView(): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(STATUS_VIEW)[0];
+    const leaf = existing ?? this.app.workspace.getRightLeaf(false) ?? this.app.workspace.getLeaf(true);
+    if (!existing) await leaf.setViewState({ type: STATUS_VIEW, active: true });
+    await this.app.workspace.revealLeaf(leaf);
+  }
   /** The last few sync cycles' timings, newest first. */
   timings(): TimingRun[] { return [...this.timingRuns].reverse(); }
   automaticSyncError(): AutomaticErrorSnapshot | null { return this.automaticErrors.peek(); }
@@ -153,6 +181,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
       const deferred = this.working ? 0 : this.lastSyncSummary?.deferred ?? 0;
       this.status?.setText(`${this.manifest.name}: ${this.syncStatus.text(this.working, conflicts, deferred)}`);
     } catch { /* A presentation failure must not change synchronization outcomes. */ }
+    for (const listener of this.statusListeners) { try { listener(); } catch { /* presentation only */ } }
   }
   private async operation<T>(run: () => Promise<T>): Promise<T> {
     if (this.working || this.unloaded) throw new Error('別の同期処理が実行中、またはプラグインが停止しています。');
@@ -251,8 +280,9 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
   async syncNow(source: DiagnosticSyncSource = 'manual'): Promise<SyncReport> {
     return this.operation(async () => {
       const statusToken = this.syncStatus.begin();
-      this.updateStatus();
       const started = Date.now();
+      this.attemptStartedAt = started;
+      this.updateStatus();
       const errorToken = this.automaticErrors.begin();
       const timings = new Timings();
       this.timingSink.current = timings;
@@ -280,6 +310,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
               report.errors.push({ path: '[復元履歴の整理]', message: message(error) });
             }
             this.lastSyncSummary = summarizeSync(report, Date.now() - started, source);
+            this.lastSyncAt = Date.now();
             this.automaticErrors.recordReport(errorToken, source, report, this.automaticErrorOptions(started, pruneErrorIndex));
             this.syncStatus.recordReport(statusToken, source, report);
             timedOutcome = 'completed';
@@ -287,6 +318,7 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
         } catch (error) {
           if (!this.unloaded) {
             this.lastSyncSummary = failedSync(Date.now() - started, source);
+            this.lastSyncAt = Date.now();
             this.automaticErrors.recordFailure(errorToken, source, phase, error, this.automaticErrorOptions(started));
             this.syncStatus.recordFailure(statusToken, source);
           }
@@ -300,6 +332,8 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
         return report;
       } finally {
         this.syncStatus.end(statusToken);
+        this.attemptStartedAt = null;
+        this.updateStatus();
         this.timingSink.current = null;
         if (this.context) this.context.recovery.timings = null;
         const snapshot = timings.snapshot();
@@ -318,8 +352,18 @@ export default class VaultSyncPlugin extends Plugin implements VaultSyncHost {
       this.notifyOnce('復元履歴を整理しました。');
     } catch (error) { this.notifyOnce(`復元履歴の整理に失敗しました: ${message(error)}`); }
   }
+  /** A manual sync shows a notice that follows the progress (the status bar is not shown on phones). */
   private async manualSync(): Promise<void> {
+    const notice = new Notice('同期を開始します…', 0);
+    let shown = '';
+    const update = (): void => {
+      const text = describeStatus(this.statusSnapshot(), Date.now());
+      const line = `${this.manifest.name}: ${text.title}${text.percent !== null ? `（${text.percent}%）` : ''}`;
+      if (line !== shown) { shown = line; notice.setMessage(line); }
+    };
+    const stop = this.onStatusChange(update);
     try { new ReportModal(this, await this.syncNow()).open(); } catch (error) { this.notifyOnce(message(error)); }
+    finally { stop(); notice.hide(); }
   }
   conflicts(): Conflict[] { return Object.values(this.context?.engine.state.conflicts ?? {}).sort((a, b) => a.path.localeCompare(b.path)); }
   async snapshots(conflict: Conflict) { return (await this.getContext()).engine.snapshots(conflict); }

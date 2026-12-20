@@ -305,3 +305,11 @@
   border-radius: 8px;
   background: var(--background-secondary);
 }
+
+.vaultsync-status-view { padding: 0.75rem 1rem; }
+.vaultsync-status-title { margin: 0 0 0.6rem; }
+.vaultsync-status-bar { height: 0.5rem; border-radius: 999px; background: var(--background-modifier-border); overflow: hidden; margin-bottom: 0.75rem; }
+.vaultsync-status-bar.is-hidden { display: none; }
+.vaultsync-status-fill { height: 100%; width: 0; background: var(--interactive-accent); transition: width 0.3s ease; }
+.vaultsync-status-details p { margin: 0.25rem 0; color: var(--text-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.vaultsync-status-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }

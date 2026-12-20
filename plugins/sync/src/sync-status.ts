@@ -52,6 +52,12 @@ export class SyncStatus {
     if (this.attempt?.token === token) this.attempt = null;
   }
 
+  /** For the status screen: the running attempt's phase and counts, and whether the last automatic sync failed. */
+  snapshot(): { phase: Attempt['phase'] | null; processed: number | null; total: number | null; automaticFailure: boolean } {
+    const attempt = this.attempt;
+    return { phase: attempt?.phase ?? null, processed: attempt?.progress?.processed ?? null, total: attempt?.progress?.total ?? null, automaticFailure: this.automaticFailure };
+  }
+
   /** The user cleared the automatic-error record: drop the badge too. */
   clearFailure(): void { this.automaticFailure = false; }
 

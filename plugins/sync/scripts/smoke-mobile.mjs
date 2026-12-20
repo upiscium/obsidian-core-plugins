@@ -29,6 +29,7 @@ const obsidian = {
   PluginSettingTab: class {},
   Modal: class {},
   MarkdownView: class {},
+  ItemView: class {},
   Notice: class { constructor(fragment) { noticeCount++; notices.push(fragment.textContent); } },
   apiVersion: '1.13.7', // Synthetic API version; this is not a real Android build.
   Platform: { isDesktop: false, isMobile: true, isAndroidApp: true },
