@@ -48,3 +48,4 @@ await esbuild.build({ ...common, entryPoints: ["plugins/views/src/subscription-m
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/task-controls.ts"], outfile: ".test-build/views-task-controls.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/views/src/task-actions.ts"], outfile: ".test-build/views-task-actions.mjs" });
 await esbuild.build({ ...common, entryPoints: ["plugins/tasks/src/migrate-dependency-flow.ts"], outfile: ".test-build/tasks-migrate-dependency.mjs" });
+await esbuild.build({ ...common, entryPoints: ["plugins/views/src/meta-bind-select.ts"], outfile: ".test-build/views-meta-bind-select.mjs" });

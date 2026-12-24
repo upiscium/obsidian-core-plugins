@@ -236,4 +236,5 @@ npm test
 - `core-task-dependencies`（旧 `task_dependencies`）: Task のノートに置く。「このTaskが依存するTask」と「このTaskに依存するTask」の 2 つの表（見出しつき）。参照先が見つからない依存は、書かれたままの文字と「⚠️ 参照不明」で出す。
 - `core-github-status`（旧 `project_github_status`）: Project のノートに置く。`github_watch: true` と `github_repo` がある Project の、`Status` ノートの Open Issue / Open PR。
 - `core-subscriptions`（旧 `subscription_table`）: `96-Global/00-subscription` のサブスクの表（状態・金額（USD は円換算つき）・周期・開始・カテゴリ）。
+- **Meta Bind の回避処理（Android のみ）**: Obsidian 1.16 から、編集画面で Meta Bind の `inlineSelect` をタップしても選択肢が開かないため、このプラグインが有効な間は、以前と同じ Android 標準の選択画面で開くようにする。Meta Bind 側（[#680](https://github.com/mProjectsCode/obsidian-meta-bind-plugin/issues/680)）が直ったら、`src/meta-bind-select.ts` ごと消す。
 - 旧 Dataview 版と、**表の見出し・全てのセル（リンクを含む）・並び順が一致**する（`test/views-parity.test.mjs`: 全モード × 絞り込み × 件数の上限、旧形式の採用、解決できない・曖昧な参照、アーカイブ・削除済み、期間の端、不正な設定値）。更新日が同じ場合の順序は、旧版はファイルの並び順、このプラグインはパス順（Vault の並びに依存しないため）。
