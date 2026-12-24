@@ -1,4 +1,4 @@
-import { type MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Plugin, type TFile } from "obsidian";
+import { type MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Platform, Plugin, type TFile } from "obsidian";
 import { confirmModal } from "./confirm";
 import type { ActionDeps } from "./task-actions";
 import { type Ctl, drawAction } from "./task-controls";
@@ -13,6 +13,7 @@ import { type Node, draw } from "./render";
 import { subscriptionTable } from "./subscription-model";
 import { type GhNode, renderGithubStatus } from "./github-status";
 import { readPages } from "./pages";
+import { keepSystemPicker } from "./meta-bind-select";
 import type { Page, ViewModel } from "../../../packages/shared/src/views-model";
 
 /** A block that redraws itself (after a short pause) when notes change, like the Dataview views did. */
@@ -71,6 +72,7 @@ export default class ViewsPlugin extends Plugin {
   }
 
   async onload() {
+    if (Platform.isAndroidApp) this.registerDomEvent(document.body, "mousedown", keepSystemPicker);
     this.block("core-ideas", (args, source) => {
       const c: IdeaConfig = { ...defaultIdeaConfig(), mode: (args.mode as IdeaConfig["mode"]) ?? "active",
         workspace: resolveCurrent(args.workspace, source), project: resolveCurrent(args.project, source), adoptedProject: resolveCurrent(args.adoptedProject, source),
